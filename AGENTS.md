@@ -17,6 +17,8 @@ Tab Nap is a Firefox extension that restores windows and tabs selectively and la
 
 ## Checks (all must pass, on a fresh clone)
 
+Run `npm run doctor` first: it checks Node, the installed dependencies, Firefox, geckodriver and the git identity, and says exactly what is missing. `npm run test:e2e` runs it automatically.
+
 ```bash
 npm ci
 npm test          # unit and jsdom UI tests, against a simulated Firefox
@@ -35,7 +37,9 @@ curl -L https://github.com/mamba-org/micromamba-releases/releases/latest/downloa
 FIREFOX_BIN=~/ffenv/bin/firefox GECKODRIVER=~/ffenv/bin/geckodriver npm run test:e2e
 ```
 
-On a normal machine, install Firefox 142+ and geckodriver and run `npm run test:e2e` directly.
+On a normal machine, install Firefox 142 or newer and run `npm run test:e2e` directly. geckodriver is optional: without it, Selenium downloads one, which needs internet access.
+
+**Chromium and Chrome are not used and cannot run this extension.** It is Firefox-only (Firefox manifest keys, the `browser.*` API, and Firefox behaviour such as creating tabs that are already discarded), so the real-browser tests drive Firefox through geckodriver. Packages of Firefox that run inside a sandbox, such as the Ubuntu Snap, have been reported to cause trouble with geckodriver; if the browser will not start, use a tarball from Mozilla or the micromamba route above.
 
 ## Where things are
 

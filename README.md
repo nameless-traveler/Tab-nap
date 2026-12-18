@@ -175,6 +175,7 @@ The extension makes no network requests and has no analytics. Files you load are
 npm install
 npm test        # unit tests (Node 22 or newer), no browser needed
 npm run test:e2e   # end-to-end tests in a real headless Firefox (see below)
+npm run doctor     # checks Node, dependencies, Firefox and git, and says what is missing
 npm run lint    # Mozilla's web-ext linter
 npm start       # run in a temporary Firefox profile
 npm run build   # produces web-ext-artifacts/*.zip

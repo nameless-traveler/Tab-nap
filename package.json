@@ -6,10 +6,11 @@
   "license": "MIT",
   "scripts": {
     "test": "node --test",
+    "test:e2e": "node scripts/doctor.js --e2e && node --test tests/e2e/extension.e2e.js",
     "lint": "web-ext lint --source-dir extension",
     "start": "web-ext run --source-dir extension",
     "build": "web-ext build --source-dir extension --overwrite-dest",
-    "test:e2e": "node --test tests/e2e/extension.e2e.js"
+    "doctor": "node scripts/doctor.js"
   },
   "devDependencies": {
     "jsdom": "^31.0.1",
