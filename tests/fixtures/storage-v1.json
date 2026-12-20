@@ -1,0 +1,95 @@
+{
+  "lsr_settings": {
+    "snapshots": true,
+    "intervalMin": 30
+  },
+  "lsr_snapshots": [
+    {
+      "id": "mxedlocgq7x2m",
+      "time": 1796714800000,
+      "source": "auto",
+      "sig": "3b4a8afc",
+      "tabCount": 4,
+      "windows": [
+        {
+          "kind": "open",
+          "label": "Window 1",
+          "tabs": [
+            {
+              "url": "https://a.example/inbox",
+              "title": "Inbox",
+              "pinned": true
+            },
+            {
+              "url": "https://a.example/calendar",
+              "title": "Calendar"
+            },
+            {
+              "url": "https://docs.example/guide",
+              "title": "Guide",
+              "active": true,
+              "lastAccessed": 1796714500000
+            }
+          ]
+        },
+        {
+          "kind": "open",
+          "label": "Window 2",
+          "tabs": [
+            {
+              "url": "https://news.example/today",
+              "title": "News today"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "mxecj3ggk3d9a",
+      "time": 1796713000000,
+      "source": "auto",
+      "sig": "8d77556a",
+      "tabCount": 2,
+      "windows": [
+        {
+          "kind": "open",
+          "label": "Window 1",
+          "tabs": [
+            {
+              "url": "https://a.example/inbox",
+              "title": "Inbox"
+            },
+            {
+              "url": "https://a.example/calendar",
+              "title": "Calendar"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "mxa3zu9sz1p8c",
+      "time": 1796456800000,
+      "source": "closed",
+      "sig": "941c56a9",
+      "tabCount": 2,
+      "windows": [
+        {
+          "kind": "closed",
+          "label": "Closed window",
+          "tabs": [
+            {
+              "url": "https://shop.example/cart",
+              "title": "Cart"
+            },
+            {
+              "url": "https://shop.example/orders",
+              "title": "Orders",
+              "pinned": true
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

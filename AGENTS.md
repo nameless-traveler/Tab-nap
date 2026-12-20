@@ -8,7 +8,7 @@ Tab Nap is a Firefox extension that restores windows and tabs selectively and la
 
 ## How the maintainer works
 
-- **You do not push.** Produce patches with `git format-patch`, numbered after the last one, one logical change per commit. The maintainer applies them with `git am` on a branch, opens a pull request for each, and merges them in order.
+- **You do not push.** Produce patches with `git format-patch`, numbered after the last one, one logical change per commit. The maintainer names the next patch number in the prompt. The maintainer applies them with `git am` on a branch, opens a pull request for each, and merges them in order.
 - **The maintainer is the author of every commit.** Use the identity already in the history (`git log -1 --format='%an <%ae>'`). Never invent an identity or leave a placeholder email.
 - **Credit AI help with a trailer and no model name or version:** `Co-authored-by: Claude <noreply@anthropic.com>` (use the tool's own name if it is not Claude).
 - **Commit style:** Conventional Commits (`feat:`, `fix:`, `docs:`, `test:`, `ci:`, `chore:`). The body explains why, not only what. Every commit must pass the checks on its own.
@@ -42,13 +42,13 @@ On a normal machine, install Firefox 142+ and geckodriver and run `npm run test:
 | Path | What it does |
 |---|---|
 | `extension/background.js` | restore engine, snapshots, closed-window archive, and the message API |
-| `extension/lib/lsr.js` | file parsers, exporters, search filter, snapshot pruning, address rules (also loaded by the tests) |
+| `extension/lib/lsr.js` | file parsers, exporters, search filter, snapshot pruning, stored-data versions, address rules (also loaded by the tests) |
 | `extension/manager/` | the page that opens from the toolbar button |
 | `tests/*.test.js` | unit and UI tests; `tests/helpers/fake-firefox.js` is the simulated browser |
 | `tests/e2e/` | real-Firefox tests |
 | `tests/fixtures/` | synthetic sessions; `make_fixtures.py` regenerates them |
 
-Messages between the manager and the background page: `lsr-restore`, `lsr-cancel`, `lsr-status`, `lsr-progress` (background to page), `lsr-snap-list`, `lsr-snap-get`, `lsr-snap-delete`, `lsr-snap-clear`, `lsr-snap-now` and `lsr-settings-set`. Stored data lives under `lsr_snapshots` and `lsr_settings`.
+Messages between the manager and the background page: `lsr-restore`, `lsr-cancel`, `lsr-status`, `lsr-progress` (background to page), `lsr-snap-list`, `lsr-snap-get`, `lsr-snap-delete`, `lsr-snap-clear`, `lsr-snap-now` and `lsr-settings-set`. Stored data lives under `lsr_snapshots` and `lsr_settings`. Both carry a `schema` number; before changing what is stored, read the rules and the steps for adding version 2 in `extension/lib/lsr.js` ("Stored data: versions").
 
 ## Rules learned the hard way
 

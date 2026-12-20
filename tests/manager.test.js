@@ -304,3 +304,92 @@ test('a normal result keeps the skipped list collapsed', async () => {
   assert.equal(p.$('#skipped-box').open, false);
   assert.match(p.$('#skipped-sum').textContent, /1 tab skipped/);
 });
+
+const readable = (id, extra = {}) => ({
+  id, time: NOW - 60000, source: 'auto', sig: 'abc', tabCount: 1,
+  windows: [{ kind: 'open', label: 'Window 1', tabs: [{ url: 'https://snap.example/' + id, title: id }] }],
+  ...extra
+});
+
+test('entries this version cannot read are counted, never hidden, and Delete all says how many it erases', async () => {
+  const unreadable = [{ schema: 2, id: 'future', time: NOW - 1000, source: 'auto', tabCount: 3, windows: 'new shape' }, { id: 'broken' }, null];
+  const p = bootManager({ now: NOW, storage: { lsr_snapshots: [readable('one'), ...unreadable] } });
+  await p.ready;
+  await openSnapsPanel(p);
+
+  assert.match(p.$('#snaps-summary').textContent, /^Saved snapshots \(1\), 3 unreadable$/, 'visible even while the panel is closed');
+  assert.ok(!p.$('#snap-notice').hidden);
+  assert.match(p.$('#snap-notice').textContent, /^Not shown: 3 saved entries this version of Tab Nap cannot read.*Delete all erases them too\.$/);
+  assert.equal(p.$$('#snap-list .snap').length, 1);
+  assert.ok(p.$('#snap-empty').hidden, '"No snapshots yet" would be untrue');
+  assert.equal(p.$('#snap-clear').disabled, false);
+
+  let asked = null;
+  p.w.confirm = (text) => { asked = text; return false; };
+  p.$('#snap-clear').click();
+  await p.wait(60);
+  assert.match(asked, /^Delete all saved snapshots\? This cannot be undone\.\n\nThis also erases 3 saved entries this version of Tab Nap cannot read\.$/);
+  assert.equal(JSON.parse(p.ff.store.get('lsr_snapshots')).length, 4, 'saying no erases nothing');
+
+  p.w.confirm = () => true;
+  p.$('#snap-clear').click();
+  await p.wait(60);
+  assert.deepEqual(JSON.parse(p.ff.store.get('lsr_snapshots')), [], 'saying yes erases everything');
+  assert.ok(p.$('#snap-notice').hidden);
+  assert.match(p.$('#snaps-summary').textContent, /^Saved snapshots \(0\)$/);
+});
+
+test('a single unreadable entry is worded in the singular', async () => {
+  const p = bootManager({ now: NOW, storage: { lsr_snapshots: [{ schema: 2, id: 'future' }] } });
+  await p.ready;
+  await openSnapsPanel(p);
+  assert.match(p.$('#snap-notice').textContent, /^Not shown: 1 saved entry this version of Tab Nap cannot read .* It is left exactly as it is\. Delete all erases it too\.$/);
+  let asked = null;
+  p.w.confirm = (text) => { asked = text; return false; };
+  p.$('#snap-clear').click();
+  await p.wait(60);
+  assert.match(asked, /This also erases 1 saved entry this version of Tab Nap cannot read\.$/);
+});
+
+test('a container that is not recognised pauses snapshots, says so, and Delete all is the way out', async () => {
+  const stored = { schema: 2, items: [{ id: 'future' }] };
+  const p = bootManager({ now: NOW, storage: { lsr_snapshots: stored } });
+  await p.ready;
+  p.ff.wins.set(1, { id: 1, tabs: [{ id: 1, windowId: 1, url: 'https://snap.example/a', title: 'A' }] });
+  await openSnapsPanel(p);
+
+  assert.match(p.$('#snaps-summary').textContent, /^Saved snapshots \(0\), paused$/);
+  assert.match(p.$('#snap-notice').textContent, /^Snapshots are paused\. .*does not recognise.*Delete all to erase them and start again\.$/);
+  assert.ok(!p.$('#snap-notice').hidden);
+  assert.ok(p.$('#snap-empty').hidden);
+
+  p.$('#snap-now').click();
+  await p.wait(80);
+  assert.equal(p.$('#status').dataset.kind, 'error');
+  assert.match(p.$('#status').textContent, /^Snapshots are paused\./);
+  assert.deepEqual(JSON.parse(p.ff.store.get('lsr_snapshots')), stored, 'nothing was written over it');
+  assert.ok(!p.ff.writes.includes('lsr_snapshots'));
+
+  let asked = null;
+  p.w.confirm = (text) => { asked = text; return true; };
+  assert.equal(p.$('#snap-clear').disabled, false);
+  p.$('#snap-clear').click();
+  await p.wait(60);
+  assert.match(asked, /This also erases saved data in a format this version of Tab Nap does not recognise\.$/);
+  assert.deepEqual(JSON.parse(p.ff.store.get('lsr_snapshots')), []);
+  assert.match(p.$('#snaps-summary').textContent, /^Saved snapshots \(0\)$/, 'and the pause is over');
+  assert.ok(p.$('#snap-notice').hidden);
+});
+
+test('settings from a newer version lock the controls and are left exactly as they are', async () => {
+  const newer = { schema: 2, snapshots: false, intervalSeconds: 90 };
+  const p = bootManager({ now: NOW, storage: { lsr_settings: newer } });
+  await p.ready;
+  await openSnapsPanel(p);
+  assert.match(p.$('#snaps-summary').textContent, /, paused$/);
+  assert.match(p.$('#snap-notice').textContent, /^Automatic snapshots are paused\. Your snapshot settings were saved by a newer version of Tab Nap/);
+  assert.equal(p.$('#snap-on').disabled, true);
+  assert.equal(p.$('#snap-interval').disabled, true);
+  assert.deepEqual(JSON.parse(p.ff.store.get('lsr_settings')), newer);
+  assert.deepEqual(p.ff.writes, []);
+});

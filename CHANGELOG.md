@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **Stored snapshots and settings now carry a format version**, so a later release can change how they are kept without losing anything. A version of Tab Nap that finds data it cannot read (written by a newer release, or damaged) leaves it exactly as it is and shows how many entries that is in the *Saved snapshots* panel. If it does not recognise the stored data at all, snapshots pause with a message instead of overwriting it. *Delete all* still erases everything, and now says how many unreadable entries it will take with it.
+- **Fixed: pruning could delete snapshot records it did not understand, and an unexpected value in storage was treated as an empty list**, which the next save would then overwrite.
+
 ## 1.1.1
 
 - **Fixed: snapshots did not work in 1.1.0.** The manifest left out the `storage`, `unlimitedStorage` and `alarms` permissions, so the background script stopped at startup: the *Saved snapshots* panel stayed empty and no snapshot or closed-window archive was ever taken. Everything else (restoring, searching, containers) was unaffected.

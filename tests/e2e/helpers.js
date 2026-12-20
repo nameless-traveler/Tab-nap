@@ -114,6 +114,53 @@ async function openManager(driver) {
   await driver.switchTo().window(handle);
 }
 
+/**
+ * Run an async function body inside the manager page, where `browser` is the real extension API
+ * (storage.local included). Values passed after `body` arrive as `args`; the body's return value comes back.
+ */
+async function inExtension(driver, body, ...args) {
+  const r = await driver.executeAsyncScript(
+    'const done = arguments[arguments.length - 1]; const args = Array.from(arguments).slice(0, -1);' +
+    '(async () => {' + body + '})().then((value) => done({ value }), (e) => done({ error: String(e) }));', ...args);
+  if (r.error) throw new Error('In the extension page: ' + r.error);
+  return r.value;
+}
+
+/** Write to / read from the extension's real storage.local. */
+const seedStorage = (driver, items) => inExtension(driver, 'await browser.storage.local.set(args[0]);', items);
+const readStorage = (driver, keys) => inExtension(driver, 'return await browser.storage.local.get(args[0]);', keys);
+
+const SUMMARY_READY = /^Saved snapshots \(/;
+
+/** A new manager tab, once the background page has answered (the summary then shows a count). */
+async function openFreshManager(driver, ms = 20000) {
+  await openManager(driver);
+  await waitFor(async () => SUMMARY_READY.test(await driver.executeScript("return document.querySelector('#snaps-summary').textContent")),
+    'the background page to answer', ms);
+}
+
+/**
+ * Restart the extension's background script, as Firefox does at startup, so it reads whatever is in
+ * storage now. The manager tab closes with it, so this opens a new one. A manager opened before the
+ * new background page is listening shows no count, so that tab is closed and another is tried.
+ */
+async function restartExtension(driver) {
+  const old = await driver.getWindowHandle();
+  await inExtension(driver, 'setTimeout(() => browser.runtime.reload(), 50);');
+  await waitFor(async () => !(await driver.getAllWindowHandles()).includes(old), 'the extension to unload');
+  for (let attempt = 0; attempt < 10; attempt++) {
+    try {
+      await openFreshManager(driver, 3000);
+      return;
+    } catch (e) {
+      const handles = await driver.getAllWindowHandles();
+      if (handles.length > 1) await driver.close();
+      await driver.switchTo().window((await driver.getAllWindowHandles())[0]);
+    }
+  }
+  throw new Error('The extension did not come back after a restart');
+}
+
 async function waitFor(condition, what, ms = 20000) {
   const end = Date.now() + ms;
   for (;;) {
@@ -172,4 +219,7 @@ function page(driver) {
   return api;
 }
 
-module.exports = { startServer, writeSession, launch, chrome, INSPECT_TABS, openManager, waitFor, page, sleep };
+module.exports = {
+  startServer, writeSession, launch, chrome, INSPECT_TABS, openManager, openFreshManager, restartExtension,
+  inExtension, seedStorage, readStorage, waitFor, page, sleep
+};
