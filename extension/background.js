@@ -336,6 +336,80 @@ async function applySettings() {
   }
 }
 
+/*
+ * Snapshot health: what the manager and the toolbar tooltip show so that a safety net can be trusted.
+ * A failure is kept here, in memory, until the same kind of write succeeds again. It is not written to
+ * storage: the failure this exists for (storage or the disk is full) is exactly the one a write would
+ * fail on, and a first check after Firefox restarts finds a lasting problem again within a minute.
+ */
+const health = {
+  startedAt: Date.now(),
+  lastCheck: null, // when a snapshot last succeeded, or found nothing new to save
+  error: null      // { time, what: 'snapshot' | 'archive', message, detail }
+};
+
+function clearError(what) {
+  if (health.error && health.error.what === what) health.error = null;
+}
+
+/** A snapshot succeeded, or found nothing new to save: the safety net is working. */
+async function noteCheck() {
+  health.lastCheck = Date.now();
+  clearError('snapshot');
+  await refreshTooltip();
+}
+
+async function noteArchived() {
+  clearError('archive');
+  await refreshTooltip();
+}
+
+async function noteFailure(what, err) {
+  console.error(err);
+  const d = LSR.describeStorageError(err, what);
+  health.error = { time: Date.now(), what: what, message: d.message, detail: d.detail };
+  await refreshTooltip();
+}
+
+/**
+ * The newest snapshot of the open windows, whether the open windows still match it, and anything
+ * wrong. `withChange` also looks at the open windows, which the tooltip does not need.
+ */
+async function describeHealth(store, withChange) {
+  const lastItem = store.items.find(function (s) { return s.source === 'auto'; }) || null;
+  let changedSince = null;
+  if (withChange && lastItem) {
+    try {
+      const windows = await collectOpenWindows();
+      const count = countTabs(windows);
+      if (count) changedSince = !(lastItem.sig === LSR.signature(windows) && lastItem.tabCount === count);
+    } catch (e) {
+      changedSince = null;
+    }
+  }
+  return {
+    last: lastItem ? { id: lastItem.id, time: lastItem.time, windowCount: lastItem.windows.length, tabCount: lastItem.tabCount } : null,
+    changedSince: changedSince,
+    error: health.error,
+    warning: LSR.snapshotWarning({
+      enabled: settings.snapshots, paused: !!pausedFor(store),
+      lastCheck: health.lastCheck, startedAt: health.startedAt, now: Date.now()
+    })
+  };
+}
+
+/** Put the last snapshot (and any problem) in the toolbar button's tooltip. Never throws. */
+async function refreshTooltip() {
+  try {
+    const store = await loadSnaps();
+    const info = await describeHealth(store, false);
+    info.paused = !!pausedFor(store);
+    await browser.browserAction.setTitle({ title: LSR.tooltipText(info) });
+  } catch (e) {
+    console.error(e);
+  }
+}
+
 function snapTab(t, url) {
   const o = { url: url, title: t.title || '' };
   if (t.pinned) o.pinned = true;
@@ -369,17 +443,33 @@ async function collectOpenWindows() {
 /** Save the open windows. Returns the new snapshot's id, or null if nothing changed. */
 async function takeSnapshot(force) {
   if ((!settings.snapshots || settingsUnreadable) && !force) return null;
+  try {
+    return await saveOpenWindows();
+  } catch (e) {
+    await noteFailure('snapshot', e); // kept for the manager and the tooltip, then handed on to the caller
+    throw e;
+  }
+}
+
+async function saveOpenWindows() {
   const windows = await collectOpenWindows();
   const count = countTabs(windows);
-  if (!count) return null;
+  if (!count) {
+    await noteCheck();
+    return null;
+  }
   const sig = LSR.signature(windows);
   return locked(async function () {
     const store = await loadSnaps();
     if (!store.recognised) return null;
     const last = store.items.find(function (s) { return s.source === 'auto'; });
-    if (last && last.sig === sig && last.tabCount === count) return null;
+    if (last && last.sig === sig && last.tabCount === count) {
+      await noteCheck();
+      return null;
+    }
     const snap = { schema: LSR.SNAPSHOT_SCHEMA, id: newId(), time: Date.now(), source: 'auto', sig: sig, tabCount: count, windows: windows };
     await saveSnaps(store, [snap].concat(store.items));
+    await noteCheck();
     return snap.id;
   });
 }
@@ -404,6 +494,15 @@ async function archiveClosedWindows() {
     if (tabs.length) items.push({ time: LSR.toMillis(s.lastModified) || Date.now(), tabs: tabs });
   });
   if (!items.length) return;
+  try {
+    await archiveItems(items);
+  } catch (e) {
+    await noteFailure('archive', e);
+    throw e;
+  }
+}
+
+async function archiveItems(items) {
   await locked(async function () {
     const store = await loadSnaps();
     if (!store.recognised) return;
@@ -419,7 +518,10 @@ async function archiveClosedWindows() {
       });
       added = true;
     });
-    if (added) await saveSnaps(store, list);
+    if (added) {
+      await saveSnaps(store, list);
+      await noteArchived();
+    }
   });
 }
 
@@ -432,12 +534,14 @@ async function handleSnapshotMessage(msg) {
     case 'lsr-snap-list': {
       const store = await loadSnaps();
       // `unreadable` counts entries this version cannot read (they are kept untouched and not listed);
-      // `paused` says why nothing is being saved, or is null.
+      // `paused` says why nothing is being saved, or is null; `health` is the last snapshot, whether the
+      // open windows have changed since, the last failure and any warning (see describeHealth).
       return {
         settings: settings,
         items: store.items.map(describeSnap),
         unreadable: store.unreadable.length,
-        paused: pausedFor(store)
+        paused: pausedFor(store),
+        health: await describeHealth(store, true)
       };
     }
     case 'lsr-snap-get': {
@@ -449,15 +553,21 @@ async function handleSnapshotMessage(msg) {
         const store = await loadSnaps();
         if (!store.recognised) return { ok: false, error: PAUSED.container };
         await saveSnaps(store, store.items.filter(function (s) { return s.id !== msg.id; }));
+        await refreshTooltip();
         return { ok: true };
       });
     case 'lsr-snap-clear':
       // The person's own "Delete all" erases everything, including what this version cannot read.
       await locked(function () { return browser.storage.local.set({ [SNAP_KEY]: [] }); });
+      await refreshTooltip();
       return { ok: true };
     case 'lsr-snap-now': {
       if (!(await loadSnaps()).recognised) return { ok: false, error: PAUSED.container };
-      return { ok: true, saved: (await takeSnapshot(true)) !== null };
+      try {
+        return { ok: true, saved: (await takeSnapshot(true)) !== null };
+      } catch (e) {
+        return { ok: false, error: health.error ? health.error.message : String((e && e.message) || e) }; // already kept in `health`
+      }
     }
     case 'lsr-settings-set':
       // Only the settings are touched, and fields this version does not know are kept.
@@ -468,6 +578,7 @@ async function handleSnapshotMessage(msg) {
         if (read.state === 'unreadable') return { ok: false, error: PAUSED.settings };
         await browser.storage.local.set({ [SETTINGS_KEY]: LSR.mergeSettings(read.stored, msg.settings) });
         await applySettings();
+        await refreshTooltip();
         return { ok: true, settings: settings };
       });
     default:
@@ -524,7 +635,7 @@ browser.windows.onRemoved.addListener(function () {
   }, archiveDelay);
 });
 
-const ready = applySettings().catch(function (e) { console.error(e); });
+const ready = applySettings().then(refreshTooltip).catch(function (e) { console.error(e); });
 
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {

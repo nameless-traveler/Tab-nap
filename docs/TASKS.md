@@ -14,7 +14,7 @@ The plan and the reasoning are in [ROADMAP.md](ROADMAP.md). This file is the wor
 | T-02 | Own name in the license, final add-on id | P0 | XS | M1 | none | [ ] |
 | T-03 | Signed build | P0 | S | M1 | T-02 | [ ] |
 | T-04 | First-run disclosure for snapshots | P0 | S | M1 | none | [ ] |
-| T-05 | Snapshot health and visibility | P0 | M | M1 | none | [ ] |
+| T-05 | Snapshot health and visibility | P0 | M | M1 | none | [x] done |
 | T-06 | Version the stored data, with a migration test | P0 | S | M1 | none | [x] done |
 | T-07 | Privacy controls: exclusions, export notice, delete wording | P1 | M | M1 | T-04 | [ ] |
 | T-10 | "Recover" view | P0 | L | M2 | T-05, T-06 | [ ] |
@@ -70,6 +70,16 @@ Done. The README intro and comparison table, the manager's notes and `docs/FIREF
 - A warning appears if snapshots are on but none was taken for a long time (for example 24 hours), or are off.
 - The toolbar button's tooltip shows the last snapshot (T-12 reuses it).
 - Tests simulate a storage write failure and assert the message.
+
+**Done.** `lsr-snap-list` now also returns `health` (`last`, `changedSince`, `error`, `warning`). The manager shows it above the Saved snapshots panel, so it is visible without opening anything, and sets the toolbar tooltip through `LSR.tooltipText` (T-12 can reuse it). Tests: `tests/snapshot-health.test.js`, `tests/lsr.test.js`, the health tests in `tests/manager.test.js`, and the real-Firefox suite "snapshot health and visibility (T-05)", which breaks `storage.local.set` in the real background page and checks the real UI and the real toolbar button's tooltip.
+
+**Choices made while implementing, for the maintainer to confirm or change:**
+- *Last snapshot* means the newest automatic snapshot of the open windows. Archived closed windows do not count. *Changed since* uses the same comparison that stops a duplicate being saved, so private windows and Tab Nap's own tab are left out.
+- *A long time* is 24 hours without a successful check, not 24 hours without a new snapshot. A check that finds nothing new to save still counts, so a session left alone for days is not flagged. The clock starts when Firefox starts, so a restart does not trigger the warning by itself.
+- The failure is kept in memory, not in storage. The failure it exists for (storage or the disk is full) is exactly the one a write would fail on, and a lasting problem is found again by the first check after a restart. It is cleared by the next success of the same kind (snapshot or closed-window archive).
+- No stale or off warning while snapshots are paused by T-06's rules; that has its own message.
+- The tooltip is refreshed when something happens (a snapshot, a failure, a delete, a settings change, startup), not on a timer, so "over a day" can show late in the tooltip. The manager is always current.
+- The failure message names the cause in plain words (storage full, or Firefox refused the write) and shows Firefox's own wording under it.
 
 ### T-06 Version the stored data, with a migration test
 **Why:** snapshot records have no format version. Once real users have data, changing the format without a version risks losing it.

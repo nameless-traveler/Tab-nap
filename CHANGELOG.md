@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **You can now see that the safety net works.** Above the *Saved snapshots* panel, Tab Nap shows when the last snapshot was taken, how many windows and tabs it holds, and whether your open windows have changed since. The toolbar button's tooltip shows the same.
+- **A failed snapshot is no longer silent.** If Tab Nap cannot save a snapshot or archive a closed window (a full disk, say), it says so in plain words, with Firefox's own message and a *Try again* button, instead of only writing to the console. It also warns when snapshots are switched off, or when none has been saved or checked for more than a day.
 - **Stored snapshots and settings now carry a format version**, so a later release can change how they are kept without losing anything. A version of Tab Nap that finds data it cannot read (written by a newer release, or damaged) leaves it exactly as it is and shows how many entries that is in the *Saved snapshots* panel. If it does not recognise the stored data at all, snapshots pause with a message instead of overwriting it. *Delete all* still erases everything, and now says how many unreadable entries it will take with it.
 - **Fixed: pruning could delete snapshot records it did not understand, and an unexpected value in storage was treated as an empty list**, which the next save would then overwrite.
 

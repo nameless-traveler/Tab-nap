@@ -393,3 +393,102 @@ test('settings from a newer version lock the controls and are left exactly as th
   assert.deepEqual(JSON.parse(p.ff.store.get('lsr_settings')), newer);
   assert.deepEqual(p.ff.writes, []);
 });
+
+test('the manager says when the last snapshot was, and whether the open windows have changed since', async () => {
+  const p = bootManager({ now: NOW });
+  await p.ready;
+  await p.wait(30);
+  assert.ok(!p.$('#snap-health').hidden);
+  assert.equal(p.$('#snap-last').textContent, 'No snapshot yet.');
+  assert.ok(p.$('#snap-alert').hidden, 'nothing is wrong');
+
+  p.ff.wins.set(1, { id: 1, tabs: [
+    { id: 1, windowId: 1, url: 'https://snap.example/a', title: 'A' },
+    { id: 2, windowId: 1, url: 'https://snap.example/b', title: 'B' }
+  ] });
+  p.$('#snap-now').click();
+  await p.wait(80);
+  assert.match(p.$('#snap-last').textContent, /^Last snapshot: .+ \(.+\), 1 window, 2 tabs\. Your open windows have not changed since\.$/);
+
+  p.ff.wins.get(1).tabs.push({ id: 3, windowId: 1, url: 'https://snap.example/c', title: 'C' });
+  await openSnapsPanel(p); // opening the panel asks again
+  assert.match(p.$('#snap-last').textContent, /1 window, 2 tabs\. Your open windows have changed since\.$/);
+});
+
+test('a failed snapshot is shown plainly, with Firefox\'s words and a Try again that works once it is fixed', async () => {
+  const p = bootManager({ now: NOW });
+  await p.ready;
+  p.ff.wins.set(1, { id: 1, tabs: [{ id: 1, windowId: 1, url: 'https://snap.example/a', title: 'A' }] });
+  p.ff.breakStorage('QuotaExceededError: The quota has been exceeded.');
+
+  p.$('#snap-now').click();
+  await p.wait(80);
+  assert.equal(p.$('#status').dataset.kind, 'error');
+  assert.match(p.$('#status').textContent, /^Tab Nap could not save a snapshot because the storage Firefox gives it, or the disk, is full\./);
+  assert.ok(!p.$('#snap-alert').hidden, 'visible without opening the panel');
+  assert.equal(p.$('#snap-alert').dataset.kind, 'error');
+  assert.equal(p.$('#snap-alert-text').textContent, p.$('#status').textContent);
+  assert.match(p.$('#snap-alert-detail').textContent, /^Firefox said: QuotaExceededError: The quota has been exceeded\. \(.+\)$/);
+  assert.ok(!p.$('#snap-alert-detail').hidden);
+  assert.equal(p.$('#snap-retry').hidden, false);
+  assert.equal(p.$('#snap-retry').textContent, 'Try again');
+
+  p.$('#snap-retry').click();
+  await p.wait(80);
+  assert.equal(p.$('#status').dataset.kind, 'error', 'still broken, still says so');
+  assert.ok(!p.$('#snap-alert').hidden);
+
+  p.ff.fixStorage();
+  p.$('#snap-retry').click();
+  await p.wait(80);
+  assert.equal(p.$('#status').textContent, 'Snapshot saved.');
+  assert.ok(p.$('#snap-alert').hidden, 'the problem is gone');
+  assert.match(p.$('#snap-last').textContent, /^Last snapshot: .+, 1 window, 1 tab\./);
+});
+
+test('a warning appears when automatic snapshots are off, and goes when they are on again', async () => {
+  const p = bootManager({ now: NOW });
+  await p.ready;
+  await openSnapsPanel(p);
+  assert.ok(p.$('#snap-alert').hidden);
+
+  p.$('#snap-on').click(); // off
+  await p.wait(60);
+  assert.ok(!p.$('#snap-alert').hidden);
+  assert.equal(p.$('#snap-alert').dataset.kind, 'warn');
+  assert.match(p.$('#snap-alert-text').textContent, /^Automatic snapshots are off, so nothing new is being saved and closed windows are not archived\./);
+  assert.equal(p.$('#snap-retry').hidden, true, 'nothing to retry: turning them on is the fix');
+  assert.equal(p.$('#snap-alert-detail').hidden, true);
+
+  p.$('#snap-on').click(); // on again
+  await p.wait(60);
+  assert.ok(p.$('#snap-alert').hidden);
+});
+
+test('when snapshots have gone quiet for a day, the warning offers to save one now', async () => {
+  const real = Date.now;
+  let t = 1800000000000;
+  Date.now = () => t;
+  try {
+    const p = bootManager({ now: t });
+    await p.ready;
+    p.ff.wins.set(1, { id: 1, tabs: [{ id: 1, windowId: 1, url: 'https://snap.example/a', title: 'A' }] });
+    t += 25 * 3600000;
+    await openSnapsPanel(p);
+    assert.ok(!p.$('#snap-alert').hidden);
+    assert.match(p.$('#snap-alert-text').textContent, /^Snapshots are on, but none has been saved or checked for more than a day\./);
+    assert.equal(p.$('#snap-retry').textContent, 'Save a snapshot now');
+    p.$('#snap-retry').click();
+    await p.wait(80);
+    assert.ok(p.$('#snap-alert').hidden);
+  } finally {
+    Date.now = real;
+  }
+});
+
+test('while the stored snapshots cannot be read at all, the line above the panel does not claim "No snapshot yet"', async () => {
+  const p = bootManager({ now: NOW, storage: { lsr_snapshots: { schema: 2, items: [] } } });
+  await p.ready;
+  await openSnapsPanel(p);
+  assert.equal(p.$('#snap-last').textContent, 'Snapshots are paused. See Saved snapshots below.');
+});

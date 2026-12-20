@@ -714,6 +714,70 @@
   }
 
   /* ------------------------------------------------------------------ *
+   * Snapshot health: can the person see that the safety net works?
+   * ------------------------------------------------------------------ */
+
+  /** How long snapshots may go without a successful check before the manager warns. */
+  const STALE_MS = 24 * HOUR_MS;
+
+  /**
+   * Is something wrong that the person should hear about? Returns 'off', 'stale' or null.
+   *   enabled    automatic snapshots are switched on
+   *   paused     they are paused for another reason, which has its own message
+   *   lastCheck  when a snapshot last succeeded or found nothing new to save (null if not since startup)
+   *   startedAt  when the background script started. A session that has just begun is not "stale",
+   *              and neither is one whose open windows have not changed for a day, because that
+   *              is still a successful check.
+   */
+  function snapshotWarning(o) {
+    if (!o.enabled) return 'off';
+    if (o.paused) return null;
+    const since = Math.max(o.lastCheck || 0, o.startedAt || 0);
+    return o.now - since > (o.staleMs || STALE_MS) ? 'stale' : null;
+  }
+
+  /**
+   * A storage failure in plain words. `what` is 'snapshot' or 'archive'.
+   * Returns { message, detail }: what happened and what it means, and Firefox's own words.
+   */
+  function describeStorageError(err, what) {
+    const raw = String((err && err.message) || err || 'unknown error').slice(0, 200);
+    const full = /quota|full|no space|space left|ENOSPC|NO_DEVICE_SPACE/i.test(raw);
+    const did = what === 'archive' ? 'archive a window you closed' : 'save a snapshot';
+    const effect = what === 'archive' ? 'Windows you close are not being kept' : 'Your open windows are not being backed up';
+    return {
+      message: 'Tab Nap could not ' + did + ' because ' +
+        (full ? 'the storage Firefox gives it, or the disk, is full' : 'Firefox refused to write to its storage') +
+        '. ' + effect + ' until this works.',
+      detail: raw
+    };
+  }
+
+  function formatWhen(ms) {
+    try { return new Date(ms).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }); }
+    catch (e) { return new Date(ms).toLocaleString(); }
+  }
+
+  /**
+   * The text for the toolbar button's tooltip.
+   *   info: { last: { time, windowCount, tabCount } | null, error, warning, paused }
+   */
+  function tooltipText(info) {
+    const n = function (count, word) { return count + ' ' + word + (count === 1 ? '' : 's'); };
+    const lines = ['Tab Nap'];
+    if (info.error) {
+      lines.push('Snapshot problem: could not ' + (info.error.what === 'archive' ? 'archive a closed window' : 'save') + '. Open Tab Nap to retry.');
+    }
+    lines.push(info.last
+      ? 'Last snapshot: ' + formatWhen(info.last.time) + ' (' + n(info.last.windowCount, 'window') + ', ' + n(info.last.tabCount, 'tab') + ')'
+      : 'No snapshot yet');
+    if (info.paused) lines.push('Snapshots are paused');
+    else if (info.warning === 'off') lines.push('Automatic snapshots are off');
+    else if (info.warning === 'stale') lines.push('No snapshot has been checked for over a day');
+    return lines.join('\n');
+  }
+
+  /* ------------------------------------------------------------------ *
    * Which addresses can an extension open?
    * ------------------------------------------------------------------ */
 
@@ -766,6 +830,10 @@
     cleanSettings: cleanSettings,
     readSettings: readSettings,
     mergeSettings: mergeSettings,
+    STALE_MS: STALE_MS,
+    snapshotWarning: snapshotWarning,
+    describeStorageError: describeStorageError,
+    tooltipText: tooltipText,
     toMillis: toMillis,
     decodeEntities: decodeEntities
   };

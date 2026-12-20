@@ -45,6 +45,15 @@
         <p>In Firefox open <code>about:support</code>, click <em>Open Folder</em> next to <em>Profile Folder</em>, then open the <code>sessionstore-backups</code> folder. <code>recovery.jsonlz4</code> is the live session, <code>previous.jsonlz4</code> is the session from before the last restart, and <code>recovery.baklz4</code> is the previous backup. Copy the file somewhere safe first, then drop the copy here.</p>
       </details>
 
+      <div id="snap-health" class="snap-health" hidden>
+        <p id="snap-last" class="snap-last"></p>
+        <div id="snap-alert" class="snap-alert" role="alert" hidden>
+          <p id="snap-alert-text"></p>
+          <p id="snap-alert-detail" class="snap-alert-detail" hidden></p>
+          <button id="snap-retry" class="ghost" type="button">Try again</button>
+        </div>
+      </div>
+
       <details id="snaps" class="snaps">
         <summary id="snaps-summary">Saved snapshots</summary>
         <p class="snaps-intro">While this is on, the extension quietly keeps a rolling record of your open windows, plus a copy of every window you close, inside Firefox on this computer. Nothing is sent anywhere and private windows are never saved. Open a snapshot to bring back windows Firefox itself has forgotten.</p>

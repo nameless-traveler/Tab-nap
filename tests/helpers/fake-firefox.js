@@ -33,6 +33,8 @@ function makeFirefox(opts = {}) {
   const pageListeners = [];
   const store = new Map(); // storage.local; values are kept as JSON text, like the real structured clone
   const writes = []; // every key ever passed to storage.local.set, in order
+  let storageFailure = null; // when set, storage.local.set rejects with it (a full disk, say)
+  let buttonTitle = 'Tab Nap'; // the toolbar button's title; real Firefox returns exactly what setTitle was given, newlines included
   Object.keys(opts.storage || {}).forEach((k) => store.set(k, JSON.stringify(opts.storage[k]))); // data that was there before the extension started
   const storageListeners = [];
   const alarms = new Map();
@@ -106,6 +108,7 @@ function makeFirefox(opts = {}) {
           return out;
         },
         set: async (obj) => {
+          if (storageFailure) throw storageFailure;
           const changes = {};
           Object.keys(obj).forEach((k) => { store.set(k, JSON.stringify(obj[k])); writes.push(k); changes[k] = { newValue: obj[k] }; });
           storageListeners.forEach((f) => f(changes, 'local'));
@@ -122,7 +125,11 @@ function makeFirefox(opts = {}) {
       request: async (req) => { (opts.requested = opts.requested || []).push(req); return opts.deny ? false : true; },
       contains: async () => !!opts.granted
     },
-    browserAction: { onClicked: { addListener() {} } }
+    browserAction: {
+      onClicked: { addListener() {} },
+      setTitle: async ({ title }) => { buttonTitle = title; },
+      getTitle: async () => buttonTitle
+    }
   };
 
   const bg = withManifestPermissions(Object.assign({}, shared, {
@@ -141,6 +148,10 @@ function makeFirefox(opts = {}) {
   }));
   return {
     wins, bg, page, store, writes, alarms,
+    /** Make every later storage.local.set reject, like a full disk. */
+    breakStorage: (message) => { storageFailure = new Error(message); },
+    fixStorage: () => { storageFailure = null; },
+    buttonTitle: () => buttonTitle,
     setClosed: (list) => { closedList = list; },
     fireAlarm: (name) => alarmListeners.forEach((f) => f({ name })),
     fireRemoved: (id) => removedListeners.forEach((f) => f(id))

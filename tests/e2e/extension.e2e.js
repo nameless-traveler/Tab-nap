@@ -13,7 +13,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const {
   startServer, writeSession, launch, chrome, INSPECT_TABS, openManager, openFreshManager, restartExtension,
-  inExtension, seedStorage, readStorage, waitFor, page, sleep
+  inExtension, seedStorage, readStorage, breakStorageWrites, fixStorageWrites, toolbarTooltip, waitFor, page, sleep
 } = require('./helpers.js');
 
 describe('Tab Nap in a real Firefox', { timeout: 300000 }, () => {
@@ -238,6 +238,103 @@ describe('Tab Nap in a real Firefox', { timeout: 300000 }, () => {
         await seedStorage(driver, { [SETTINGS]: DEFAULT_SETTINGS });
         await restartExtension(driver);
       }
+    });
+  });
+
+  describe('snapshot health and visibility (T-05)', () => {
+    const SNAPS = 'lsr_snapshots';
+    const buttonTitle = () => inExtension(driver, 'return await browser.browserAction.getTitle({});');
+    /** Firefox applies a new title to the real toolbar button a moment later, so wait for the tooltip to match. */
+    const tooltip = (matches, what) => waitFor(async () => { const t = await toolbarTooltip(driver); return matches(t) ? t : false; }, what);
+    const snaps = async () => (await readStorage(driver, SNAPS))[SNAPS];
+    /** Open a tab in a normal window and wait until Firefox reports its address, so there is something to save. */
+    async function addTab(n) {
+      await chrome(driver, 'gBrowser.addTab(arguments[0], { triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal() });', server.url(n));
+      await waitFor(async () => (await tabsOf()).some((w) => w.some((t) => t.url === server.url(n))), `the tab for page ${n} to be open`);
+    }
+    /** Closing and opening the panel makes the manager ask the background page again. */
+    async function refreshPanel() {
+      await driver.executeScript("const d = document.querySelector('#snaps'); d.open = false; d.open = true;");
+      await sleep(500);
+    }
+
+    before(async () => {
+      await seedStorage(driver, { [SNAPS]: [] });
+      await restartExtension(driver); // a background page with a clean health record
+    });
+
+    afterEach(async () => {
+      try { await (await driver.switchTo().alert()).dismiss(); } catch (e) { /* none open */ }
+      await fixStorageWrites(driver);
+      await seedStorage(driver, { [SNAPS]: [] });
+    });
+
+    it('shows the last snapshot and whether the open windows have changed since, and the real toolbar tooltip follows it', async () => {
+      await addTab(9101);
+      await openFreshManager(driver);
+      assert.equal(await ui.content('#snap-last'), 'No snapshot yet.');
+      await tooltip((t) => t === 'Tab Nap\nNo snapshot yet', 'the toolbar tooltip to say there is no snapshot yet');
+      assert.equal(await ui.isHidden('#snap-alert'), true, 'nothing is wrong');
+
+      await ui.openSnapshotPanel();
+      await ui.click('#snap-now');
+      await waitFor(async () => (await ui.text('#status')) === 'Snapshot saved.', 'the snapshot to be saved');
+      const saved = (await snaps()).find((s) => s.source === 'auto');
+      const counts = `${saved.windows.length} window${saved.windows.length === 1 ? '' : 's'}, ${saved.tabCount} tab${saved.tabCount === 1 ? '' : 's'}`;
+      assert.match(await ui.content('#snap-last'), new RegExp(`^Last snapshot: .+ \\(.+\\), ${counts}\\. Your open windows have not changed since\\.$`));
+
+      const title = await buttonTitle();
+      assert.match(title, new RegExp(`^Tab Nap\\nLast snapshot: .+ \\(${counts}\\)$`));
+      await tooltip((t) => t === title, 'the real toolbar button to show exactly the title');
+
+      await addTab(9102);
+      await waitFor(async () => { await refreshPanel(); return (await ui.content('#snap-last')).endsWith('Your open windows have changed since.'); },
+        'the manager to notice the new tab');
+    });
+
+    it('a failed write is shown plainly with a way to retry, and the toolbar tooltip says so, until a retry works', async () => {
+      await addTab(9103);
+      await openFreshManager(driver);
+      await ui.openSnapshotPanel();
+      await breakStorageWrites(driver, 'QuotaExceededError: The quota has been exceeded.');
+
+      await ui.click('#snap-now');
+      const failure = /^Tab Nap could not save a snapshot because the storage Firefox gives it, or the disk, is full\. Your open windows are not being backed up until this works\.$/;
+      await waitFor(async () => failure.test(await ui.text('#status')), 'the failure message');
+      assert.equal(await (await ui.$('#status')).getAttribute('data-kind'), 'error');
+      assert.equal(await ui.isHidden('#snap-alert'), false, 'visible without any digging');
+      assert.equal(await (await ui.$('#snap-alert')).getAttribute('data-kind'), 'error');
+      assert.match(await ui.content('#snap-alert-text'), failure);
+      assert.match(await ui.content('#snap-alert-detail'), /^Firefox said: QuotaExceededError: The quota has been exceeded\./);
+      assert.equal(await ui.text('#snap-retry'), 'Try again');
+      assert.equal((await snaps()).length, 0, 'nothing was written while storage was broken');
+      await tooltip((t) => /^Tab Nap\nSnapshot problem: could not save\. Open Tab Nap to retry\./.test(t), 'the toolbar tooltip to report the problem');
+
+      // The problem is still there, so trying again still says so.
+      await ui.click('#snap-retry');
+      await waitFor(async () => (await ui.content('#snap-alert-detail')).startsWith('Firefox said:') && failure.test(await ui.text('#status')), 'the failure to be reported again');
+
+      await fixStorageWrites(driver);
+      await ui.click('#snap-retry');
+      await waitFor(async () => (await ui.text('#status')) === 'Snapshot saved.', 'the retry to save a snapshot');
+      await waitFor(() => ui.isHidden('#snap-alert'), 'the alert to go away');
+      assert.equal((await snaps()).filter((s) => s.source === 'auto').length, 1);
+      await tooltip((t) => !/problem/.test(t) && /Last snapshot:/.test(t), 'the toolbar tooltip to drop the problem');
+    });
+
+    it('warns when automatic snapshots are off, and the toolbar tooltip says so', async () => {
+      await openFreshManager(driver);
+      await ui.openSnapshotPanel();
+      await ui.click('#snap-on'); // off
+      await waitFor(async () => !(await ui.isHidden('#snap-alert')), 'the warning to appear');
+      assert.equal(await (await ui.$('#snap-alert')).getAttribute('data-kind'), 'warn');
+      assert.match(await ui.content('#snap-alert-text'), /^Automatic snapshots are off, so nothing new is being saved/);
+      assert.equal(await ui.isHidden('#snap-retry'), true);
+      await tooltip((t) => /\nAutomatic snapshots are off$/.test(t), 'the toolbar tooltip to say snapshots are off');
+
+      await ui.click('#snap-on'); // on again
+      await waitFor(() => ui.isHidden('#snap-alert'), 'the warning to go away');
+      await tooltip((t) => !/are off/.test(t), 'the toolbar tooltip to stop saying snapshots are off');
     });
   });
 });
