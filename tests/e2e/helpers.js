@@ -7,6 +7,25 @@
  *
  * Both variables are optional; without them Selenium looks for Firefox and
  * geckodriver on the PATH (GitHub's ubuntu runners have both).
+ *
+ * What can be done to the real extension from a test (each helper below has a
+ * comment with the details):
+ *   openManager, openFreshManager   open the manager page; WebDriver cannot
+ *                                   navigate to moz-extension: addresses itself
+ *   inExtension, seedStorage,       run code in a manager tab, where `browser` is
+ *   readStorage                     the real API; write and read the real storage.local
+ *   restartExtension                browser.runtime.reload(): the background script
+ *                                   starts again and reads storage, as at Firefox
+ *                                   startup (the manager tab closes with it)
+ *   breakStorageWrites,             make the real background page's storage.local.set
+ *   fixStorageWrites                reject, as a full disk would
+ *   toolbarTooltip                  the tooltip of the real toolbar button, which
+ *                                   Firefox only keeps up to date once the button is
+ *                                   on the toolbar, not in the extensions panel
+ *   chrome                          run code in Firefox's privileged context
+ *
+ * The tests share one Firefox: reset what a test changes, and remember that the
+ * extension's snapshot timer first fires a minute after it starts.
  */
 const http = require('node:http');
 const fs = require('node:fs');
