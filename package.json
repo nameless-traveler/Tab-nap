@@ -13,7 +13,7 @@
     "doctor": "node scripts/doctor.js"
   },
   "devDependencies": {
-    "jsdom": "^31.0.1",
+    "jsdom": "^31.3.0",
     "selenium-webdriver": "^4.55.0",
     "web-ext": "^10.9.0"
   }
