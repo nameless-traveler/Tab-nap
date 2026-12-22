@@ -73,7 +73,7 @@ Done. The README intro and comparison table, the manager's notes and `docs/FIREF
 
 **Done.** `lsr-snap-list` now also returns `health` (`last`, `changedSince`, `error`, `warning`). The manager shows it above the Saved snapshots panel, so it is visible without opening anything, and sets the toolbar tooltip through `LSR.tooltipText` (T-12 can reuse it). Tests: `tests/snapshot-health.test.js`, `tests/lsr.test.js`, the health tests in `tests/manager.test.js`, and the real-Firefox suite "snapshot health and visibility (T-05)", which breaks `storage.local.set` in the real background page and checks the real UI and the real toolbar button's tooltip.
 
-**Choices made while implementing, for the maintainer to confirm or change:**
+**Choices made while implementing, confirmed by the maintainer on 2026-12-22 (do not reopen without asking):**
 - *Last snapshot* means the newest automatic snapshot of the open windows. Archived closed windows do not count. *Changed since* uses the same comparison that stops a duplicate being saved, so private windows and Tab Nap's own tab are left out.
 - *A long time* is 24 hours without a successful check, not 24 hours without a new snapshot. A check that finds nothing new to save still counts, so a session left alone for days is not flagged. The clock starts when Firefox starts, so a restart does not trigger the warning by itself.
 - The failure is kept in memory, not in storage. The failure it exists for (storage or the disk is full) is exactly the one a write would fail on, and a lasting problem is found again by the first check after a restart. It is cleared by the next success of the same kind (snapshot or closed-window archive).
@@ -97,7 +97,7 @@ Done. The README intro and comparison table, the manager's notes and `docs/FIREF
 - Unreadable entries are shown as a count in the panel, never silently hidden.
 - Two bugs fixed with it: `pruneSnapshots` dropped records it did not understand, and `loadSnaps` returned `[]` for a stored value that was not a list, so the next save overwrote it.
 
-**Choices made while implementing, for the maintainer to confirm or change:**
+**Choices made while implementing, confirmed by the maintainer on 2026-12-22 (do not reopen without asking):**
 - Settings from a newer version (or damaged): the manager shows the defaults, automatic snapshots and the closed-window archive pause (the person may have turned them off, and this version cannot tell), the controls are locked, and a settings change is refused instead of overwriting. *Save a snapshot now* still works.
 - Unreadable entries are not aged out. They stay until *Delete all*, so going back to an older release and forward again loses nothing.
 - Records of this version that are readable but have a `source` other than `auto` or `closed` are kept as they are rather than thinned.
