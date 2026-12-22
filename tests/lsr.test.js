@@ -177,3 +177,118 @@ test('pruneSnapshots thins automatic snapshots like backups and caps archived wi
   const many = Array.from({ length: 60 }, (_, i) => snap(i * 1000, 3, 'closed'));
   assert.equal(LSR.pruneSnapshots(many, NOW).length, 40, 'archived windows are capped');
 });
+
+/* ---------------------------- stored data versions ---------------------------- */
+
+const snapRec = (extra = {}) => ({
+  id: 'a1', time: 1000, source: 'auto', tabCount: 1,
+  windows: [{ kind: 'open', label: 'Window 1', tabs: [{ url: 'https://a.example/', title: 'A' }] }],
+  ...extra
+});
+
+test('a record without a schema is version 1; bad and newer versions are told apart', () => {
+  assert.equal(LSR.versionOf(snapRec()), 1);
+  assert.equal(LSR.versionOf(snapRec({ schema: 1 })), 1);
+  assert.equal(LSR.versionOf(snapRec({ schema: 7 })), 7);
+  [0, -1, 1.5, '1', null, NaN, true, {}].forEach((bad) => assert.equal(LSR.versionOf(snapRec({ schema: bad })), null, String(bad)));
+  [null, 5, 'x', [], undefined].forEach((bad) => assert.equal(LSR.versionOf(bad), null));
+});
+
+test('reading tolerates unknown extra fields and hands the record back as it is', () => {
+  const rec = snapRec({ schema: 1, addedLater: { a: [1, 2] } });
+  rec.windows[0].tabs[0].mood = 'calm';
+  const store = LSR.readSnapshotStore([rec]);
+  assert.equal(store.items.length, 1);
+  assert.equal(store.items[0], rec, 'passed through, not rebuilt, so the extra fields survive a rewrite');
+  assert.equal(store.unreadable.length, 0);
+});
+
+test('records from a newer version, and damaged ones, are set aside untouched and never dropped', () => {
+  const good = snapRec({ id: 'good' });
+  const newer = snapRec({ id: 'new', schema: 2, windows: 'a different shape in version 2' });
+  const damaged = [snapRec({ id: 'x', windows: undefined }), null, 42, 'text', [1, 2], snapRec({ id: 'y', time: 'soon' }), snapRec({ id: 'z', schema: 'two' })];
+  const raw = [good, newer, ...damaged];
+  const before = JSON.stringify(raw);
+  const store = LSR.readSnapshotStore(raw);
+  assert.deepEqual(store.items.map((s) => s.id), ['good']);
+  assert.deepEqual(store.unreadable, [newer, ...damaged], 'in their stored order');
+  assert.equal(JSON.stringify(raw), before, 'reading changes nothing');
+  const out = LSR.assembleSnapshots(store.items, store.unreadable, 1000);
+  assert.deepEqual(out, [good, newer, ...damaged], 'the readable ones, then the rest exactly as they were');
+});
+
+test('a stored value that is not a list is a container we do not recognise; nothing stored yet is fine', () => {
+  assert.deepEqual(LSR.readSnapshotStore(undefined), { recognised: true, items: [], unreadable: [] });
+  [{}, { schema: 2, items: [] }, 'x', 7, null, true].forEach((v) => {
+    assert.equal(LSR.readSnapshotStore(v).recognised, false, JSON.stringify(v));
+  });
+});
+
+test('adding version 2 works as described: migrations run in order, and a failing one leaves the record alone', () => {
+  const opts = {
+    current: 2,
+    migrations: { 1: (r) => Object.assign(r, { schema: 2, label: 'migrated' }) }, // scribbles on its argument, which is a copy
+    shapeOk: (s) => typeof s.label === 'string'
+  };
+  const v1 = snapRec();
+  const before = JSON.stringify(v1);
+  const up = LSR.upgradeRecord(v1, 'snapshot', opts);
+  assert.equal(up.ok, true);
+  assert.equal(up.record.schema, 2);
+  assert.equal(up.record.label, 'migrated');
+  assert.equal(JSON.stringify(v1), before, 'the stored original is never modified');
+
+  assert.equal(LSR.upgradeRecord({ schema: 2, label: 'x' }, 'snapshot', opts).ok, true, 'already current');
+  assert.deepEqual(LSR.upgradeRecord({ schema: 3 }, 'snapshot', opts), { ok: false, reason: 'newer' });
+
+  const throwing = { ...opts, migrations: { 1: (r) => { r.id = 'scribble'; throw new Error('boom'); } } };
+  assert.deepEqual(LSR.upgradeRecord(v1, 'snapshot', throwing), { ok: false, reason: 'invalid' });
+  assert.equal(JSON.stringify(v1), before, 'even a migration that fails halfway leaves the original alone');
+
+  const forgetful = { ...opts, migrations: { 1: (r) => r } }; // forgot to stamp the new version
+  assert.equal(LSR.upgradeRecord(v1, 'snapshot', forgetful).ok, false);
+  const wrongShape = { ...opts, shapeOk: () => false };
+  assert.equal(LSR.upgradeRecord(v1, 'snapshot', wrongShape).ok, false);
+  assert.equal(LSR.upgradeRecord(v1, 'snapshot', { ...opts, migrations: {} }).ok, false, 'no step for this version');
+
+  const store = LSR.readSnapshotStore([v1, { schema: 3, id: 'later' }], opts);
+  assert.equal(store.items.length, 1);
+  assert.equal(store.unreadable.length, 1);
+});
+
+test('stored settings: unknown fields survive a change, and newer or damaged settings are never overwritten', () => {
+  assert.deepEqual(LSR.readSettings(undefined), { state: 'absent', settings: { snapshots: true, intervalMin: 5 }, stored: {} });
+
+  const v1 = LSR.readSettings({ snapshots: false, intervalMin: 30 }); // written before versions existed
+  assert.equal(v1.state, 'ok');
+  assert.deepEqual(v1.settings, { snapshots: false, intervalMin: 30 });
+
+  const withExtra = { schema: 1, snapshots: true, intervalMin: 5, addedLater: { x: 1 } };
+  assert.deepEqual(LSR.mergeSettings(LSR.readSettings(withExtra).stored, { snapshots: false, intervalMin: 15, ignored: 1 }),
+    { schema: 1, snapshots: false, intervalMin: 15, addedLater: { x: 1 } });
+  assert.deepEqual(LSR.mergeSettings({}, { snapshots: true, intervalMin: 10 }), { schema: 1, snapshots: true, intervalMin: 10 }, 'new settings carry the schema');
+
+  const newer = LSR.readSettings({ schema: 2, snapshots: false, intervalSeconds: 90 });
+  assert.deepEqual([newer.state, newer.reason, newer.stored], ['unreadable', 'newer', null]);
+  assert.deepEqual(newer.settings, { snapshots: true, intervalMin: 5 }, 'defaults are shown, never the newer version\'s values taken as ours');
+  ['text', [], null, 7, { schema: 'two' }, { schema: 0 }].forEach((bad) => {
+    assert.equal(LSR.readSettings(bad).state, 'unreadable', JSON.stringify(bad));
+  });
+});
+
+test('pruneSnapshots never drops a record it does not understand, however old', () => {
+  const NOW = 1796716000000;
+  const DAY = 86400000;
+  const odd = [
+    { id: 'o1', source: 'imported', time: NOW - 400 * DAY, tabCount: 3, windows: [] }, // a source it has no rule for
+    { id: 'o2', source: 'auto', tabCount: 3, windows: [] },                            // no time
+    { id: 'o3', source: 'closed', time: 'long ago', tabCount: 1, windows: [] },        // a time that is not a number
+    { id: 'o4', source: 'auto', time: NOW - 400 * DAY, windows: [] },                  // no tab count
+    null, 7, 'text', { schema: 2, whatever: true }
+  ];
+  const ordinary = { id: 'ordinary', source: 'auto', time: NOW - 400 * DAY, tabCount: 1, windows: [] };
+  const fresh = { id: 'fresh', source: 'auto', time: NOW - 1000, tabCount: 1, windows: [] };
+  const kept = LSR.pruneSnapshots([ordinary, ...odd.slice(0, 4), fresh, ...odd.slice(4)], NOW);
+  assert.ok(!kept.includes(ordinary), 'an ordinary old record is still thinned away');
+  assert.deepEqual(kept, [fresh, ...odd], 'what it understands first, then everything else as it was');
+});

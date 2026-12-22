@@ -451,12 +451,32 @@
     var known = Array.prototype.some.call(sel.options, function (o) { return o.value === want; });
     if (!known) sel.append(h('option', { value: want, text: want + ' minutes' }));
     sel.value = want;
-    sel.disabled = !res.settings.snapshots;
-    $('#snaps-summary').textContent = 'Saved snapshots (' + res.items.length.toLocaleString() + ')';
-    $('#snap-empty').hidden = res.items.length > 0;
-    $('#snap-clear').disabled = !res.items.length;
+    var unreadable = res.unreadable || 0;
+    var paused = res.paused || null;
+    var settingsLocked = !!paused && paused.reason === 'settings';
+    $('#snap-on').disabled = settingsLocked;
+    sel.disabled = settingsLocked || !res.settings.snapshots;
+    var summary = 'Saved snapshots (' + res.items.length.toLocaleString() + ')';
+    if (unreadable) summary += ', ' + unreadable.toLocaleString() + ' unreadable';
+    if (paused) summary += ', paused';
+    $('#snaps-summary').textContent = summary;
+    var notes = [];
+    if (paused) notes.push(paused.message);
+    if (unreadable) {
+      notes.push('Not shown: ' + entries(unreadable) + ' this version of Tab Nap cannot read (probably written by a newer version, or damaged). ' +
+        (unreadable === 1 ? 'It is' : 'They are') + ' left exactly as ' + (unreadable === 1 ? 'it is' : 'they are') + '. Delete all erases ' + (unreadable === 1 ? 'it' : 'them') + ' too.');
+    }
+    $('#snap-notice').textContent = notes.join(' ');
+    $('#snap-notice').hidden = !notes.length;
+    $('#snap-empty').hidden = res.items.length > 0 || unreadable > 0 || !!paused;
+    var unrecognised = !!paused && paused.reason === 'container';
+    $('#snap-clear').disabled = !res.items.length && !unreadable && !unrecognised;
     var ul = $('#snap-list');
     ul.replaceChildren.apply(ul, res.items.map(renderSnapItem));
+  }
+
+  function entries(n) {
+    return n.toLocaleString() + (n === 1 ? ' saved entry' : ' saved entries');
   }
 
   function renderSnapItem(it) {
@@ -498,7 +518,10 @@
     return send({
       type: 'lsr-settings-set',
       settings: { snapshots: $('#snap-on').checked, intervalMin: Number($('#snap-interval').value) }
-    }).then(refreshSnaps);
+    }).then(function (r) {
+      if (r && r.ok === false) setStatus(r.error, 'error');
+      return refreshSnaps();
+    });
   }
 
   /* ------------------------------ exporting --------------------------- */
@@ -706,11 +729,21 @@
     $('#snap-interval').addEventListener('change', sendSettings);
     $('#snap-now').addEventListener('click', async function () {
       var r = await send({ type: 'lsr-snap-now' });
-      setStatus(r && r.saved ? 'Snapshot saved.' : 'Nothing has changed since the last snapshot.');
+      if (r && r.ok === false) setStatus(r.error, 'error');
+      else setStatus(r && r.saved ? 'Snapshot saved.' : 'Nothing has changed since the last snapshot.');
       refreshSnaps();
     });
     $('#snap-clear').addEventListener('click', async function () {
-      if (!window.confirm('Delete all saved snapshots? This cannot be undone.')) return;
+      // Ask for the current numbers first, so the question says what will really be erased.
+      var text = 'Delete all saved snapshots? This cannot be undone.';
+      var now = null;
+      try { now = await send({ type: 'lsr-snap-list' }); } catch (e) { now = null; }
+      if (now && now.unreadable) {
+        text += '\n\nThis also erases ' + entries(now.unreadable) + ' this version of Tab Nap cannot read.';
+      } else if (now && now.paused && now.paused.reason === 'container') {
+        text += '\n\nThis also erases saved data in a format this version of Tab Nap does not recognise.';
+      }
+      if (!window.confirm(text)) return;
       await send({ type: 'lsr-snap-clear' });
       refreshSnaps();
     });

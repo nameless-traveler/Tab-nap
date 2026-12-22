@@ -498,6 +498,10 @@
    * the fullest one per day for two weeks. (Fullest, so a fresh start with one
    * tab never pushes out a snapshot of a big session.) Archived closed windows
    * are kept for 60 days, at most 40 of them. Returns the list to keep, newest first.
+   *
+   * Anything it does not understand (a source other than 'auto' or 'closed', a missing
+   * or non-numeric time, something that is not a record at all) is never dropped: those
+   * are kept as they are, after the others. Age is no reason to delete what we cannot read.
    */
   function pruneSnapshots(list, now, opts) {
     const o = Object.assign({
@@ -508,8 +512,10 @@
       closedMaxAgeMs: 60 * DAY_MS
     }, opts || {});
     const byNewest = function (a, b) { return b.time - a.time; };
-    const auto = list.filter(function (s) { return s.source !== 'closed'; }).sort(byNewest);
-    const closed = list.filter(function (s) { return s.source === 'closed'; }).sort(byNewest);
+    const known = list.filter(agesLikeASnapshot);
+    const unknown = list.filter(function (s) { return !agesLikeASnapshot(s); });
+    const auto = known.filter(function (s) { return s.source === 'auto'; }).sort(byNewest);
+    const closed = known.filter(function (s) { return s.source === 'closed'; }).sort(byNewest);
 
     const keep = [];
     const fullest = new Map();
@@ -528,7 +534,183 @@
     const keptClosed = closed
       .filter(function (s) { return now - s.time <= o.closedMaxAgeMs; })
       .slice(0, o.closedMax);
-    return keep.concat(keptClosed).sort(byNewest);
+    return keep.concat(keptClosed).sort(byNewest).concat(unknown);
+  }
+
+  /** True for a record whose source and numbers pruneSnapshots' rules can read. */
+  function agesLikeASnapshot(s) {
+    if (!isPlainObject(s)) return false;
+    const finite = function (n) { return typeof n === 'number' && isFinite(n); };
+    if (s.source === 'closed') return finite(s.time);
+    if (s.source === 'auto') return finite(s.time) && finite(s.tabCount);
+    return false;
+  }
+
+  /* ------------------------------------------------------------------ *
+   * Stored data: versions, and what to do with data we cannot read
+   * ------------------------------------------------------------------ *
+   * Everything kept in storage.local (lsr_snapshots, lsr_settings) carries a
+   * `schema` number so that a later version can tell what it is looking at. A
+   * record with no `schema` was written before versions existed and counts as
+   * version 1. The stored keys and the plain-list shape of lsr_snapshots are
+   * compatibility surface and do not change.
+   *
+   * The rules, most important first:
+   *   1. Data this version cannot read (written by a newer version, or damaged)
+   *      is never deleted, overwritten or rewritten by anything that runs on its
+   *      own: saving, pruning, archiving, migrating, applying settings. Unreadable
+   *      records are written back exactly as they were. If the container itself
+   *      is not recognised (lsr_snapshots is not a list), nothing is written to it
+   *      at all and snapshots pause. Only the person's own "Delete all" erases it.
+   *   2. Unknown extra fields are fine. Readable records are passed through, not
+   *      rebuilt, so a field this version does not know survives a rewrite.
+   *   3. The manager always says how many entries are unreadable. They are never
+   *      silently hidden.
+   *
+   * HOW TO ADD VERSION 2 (snapshots shown; settings work the same way). Do all of
+   * it in one change:
+   *   1. Raise SNAPSHOT_SCHEMA to 2, and make every writer stamp it (the places in
+   *      background.js that build a snapshot).
+   *   2. Add MIGRATIONS.snapshot[1]: a function that takes a version 1 record and
+   *      returns a new version 2 record, with `schema: 2`. It must not modify its
+   *      argument (it gets a copy anyway). If it throws, or returns something
+   *      that snapshotShapeOk() rejects, the record counts as unreadable and is
+   *      kept exactly as it was.
+   *   3. Change snapshotShapeOk() to describe the version 2 shape. Migrated records
+   *      are checked against it.
+   *   4. Add tests/fixtures/storage-v2.json (a frozen sample of the new format) and
+   *      a test that loads it, next to the version 1 test. Never edit or
+   *      regenerate storage-v1.json: it stands for data already on people's
+   *      computers, and the test that loads it must keep passing.
+   *   5. Add fields rather than changing what a field means, and never rename or
+   *      reuse a stored key.
+   *   6. If the container itself changes shape, version 1 code will see "not
+   *      recognised" and pause. That is the designed behaviour, but it deserves a
+   *      line in the changelog.
+   * ------------------------------------------------------------------ */
+
+  const SNAPSHOT_SCHEMA = 1;
+  const SETTINGS_SCHEMA = 1;
+
+  /** MIGRATIONS[kind][n] turns a version n record into a version n + 1 record. Empty until version 2 exists. */
+  const MIGRATIONS = { snapshot: {}, settings: {} };
+
+  const DEFAULT_SETTINGS = { snapshots: true, intervalMin: 5 };
+
+  function isPlainObject(x) {
+    return x !== null && typeof x === 'object' && !Array.isArray(x);
+  }
+
+  /** The version a stored record claims: 1 without a `schema`, null if `schema` is not a whole number from 1 up. */
+  function versionOf(rec) {
+    if (!isPlainObject(rec)) return null;
+    if (rec.schema === undefined) return 1;
+    return Number.isInteger(rec.schema) && rec.schema >= 1 ? rec.schema : null;
+  }
+
+  /** What a current snapshot record must look like. Extra fields are allowed. */
+  function snapshotShapeOk(s) {
+    if (!isPlainObject(s)) return false;
+    if (typeof s.id !== 'string' || !s.id) return false;
+    if (typeof s.time !== 'number' || !isFinite(s.time)) return false;
+    if (typeof s.source !== 'string') return false;
+    if (typeof s.tabCount !== 'number' || !isFinite(s.tabCount)) return false;
+    if (!Array.isArray(s.windows)) return false;
+    return s.windows.every(function (w) {
+      return isPlainObject(w) && Array.isArray(w.tabs) && w.tabs.every(function (t) {
+        return isPlainObject(t) && typeof t.url === 'string';
+      });
+    });
+  }
+
+  /** Settings are a plain object; the fields are cleaned one by one (see cleanSettings). */
+  function settingsShapeOk(s) {
+    return isPlainObject(s);
+  }
+
+  /**
+   * Bring one stored record up to the current version. Never changes `rec`.
+   * Returns { ok: true, record } or { ok: false, reason }, where reason is
+   * 'newer' (written by a later version) or 'invalid' (damaged, or a migration failed).
+   * `opts` (current, migrations, shapeOk) exists so the tests can exercise a version 2
+   * before one exists.
+   */
+  function upgradeRecord(rec, kind, opts) {
+    const o = opts || {};
+    const current = o.current || (kind === 'snapshot' ? SNAPSHOT_SCHEMA : SETTINGS_SCHEMA);
+    const steps = o.migrations || MIGRATIONS[kind];
+    const shapeOk = o.shapeOk || (kind === 'snapshot' ? snapshotShapeOk : settingsShapeOk);
+    let v = versionOf(rec);
+    if (v === null) return { ok: false, reason: 'invalid' };
+    if (v > current) return { ok: false, reason: 'newer' };
+    let out = rec;
+    if (v < current) {
+      try {
+        out = JSON.parse(JSON.stringify(rec)); // a migration may scribble on its copy, never on the stored original
+        while (v < current) {
+          out = steps[v](out);
+          v += 1;
+          if (versionOf(out) !== v) return { ok: false, reason: 'invalid' };
+        }
+      } catch (e) {
+        return { ok: false, reason: 'invalid' };
+      }
+    }
+    return shapeOk(out) ? { ok: true, record: out } : { ok: false, reason: 'invalid' };
+  }
+
+  /**
+   * Sort what is stored under lsr_snapshots into what this version can read and what
+   * it cannot. `raw` is the stored value (undefined when nothing has been stored yet).
+   *   recognised: false when `raw` is not a list, so the container itself is unknown.
+   *               Then nothing may be written to it.
+   *   items:      the readable records, upgraded to the current version, in stored order
+   *   unreadable: every other entry, the very same values, in stored order
+   */
+  function readSnapshotStore(raw, opts) {
+    if (raw === undefined) return { recognised: true, items: [], unreadable: [] };
+    if (!Array.isArray(raw)) return { recognised: false, items: [], unreadable: [] };
+    const items = [];
+    const unreadable = [];
+    raw.forEach(function (rec) {
+      const up = upgradeRecord(rec, 'snapshot', opts);
+      if (up.ok) items.push(up.record);
+      else unreadable.push(rec);
+    });
+    return { recognised: true, items: items, unreadable: unreadable };
+  }
+
+  /** The list to write back: the readable records, pruned, then the unreadable ones untouched. */
+  function assembleSnapshots(items, unreadable, now, opts) {
+    return pruneSnapshots(items, now, opts).concat(unreadable);
+  }
+
+  /** The values to use from stored settings; anything missing or out of range falls back to the default. */
+  function cleanSettings(raw) {
+    const out = Object.assign({}, DEFAULT_SETTINGS);
+    if (raw && typeof raw.snapshots === 'boolean') out.snapshots = raw.snapshots;
+    const n = Math.round(Number(raw && raw.intervalMin));
+    if (n >= 1 && n <= 240) out.intervalMin = n;
+    return out;
+  }
+
+  /**
+   * Read the stored settings (`raw` is the value under lsr_settings, undefined if never saved).
+   *   state:    'absent', 'ok', or 'unreadable' (from a newer version, or damaged)
+   *   settings: the values to use; the defaults unless the state is 'ok'
+   *   stored:   for 'ok' and 'absent', the object as stored, so a change can be merged into it
+   *             and fields we do not know survive; null when unreadable
+   */
+  function readSettings(raw, opts) {
+    if (raw === undefined) return { state: 'absent', settings: cleanSettings(), stored: {} };
+    const up = upgradeRecord(raw, 'settings', opts);
+    if (!up.ok) return { state: 'unreadable', settings: cleanSettings(), stored: null, reason: up.reason };
+    return { state: 'ok', settings: cleanSettings(up.record), stored: up.record };
+  }
+
+  /** What to store when the person changes settings: the stored object with the changes laid over it. */
+  function mergeSettings(stored, changes) {
+    return Object.assign({}, stored, cleanSettings(changes), { schema: SETTINGS_SCHEMA });
   }
 
   /* ------------------------------------------------------------------ *
@@ -574,6 +756,16 @@
     tabMatches: tabMatches,
     signature: signature,
     pruneSnapshots: pruneSnapshots,
+    SNAPSHOT_SCHEMA: SNAPSHOT_SCHEMA,
+    SETTINGS_SCHEMA: SETTINGS_SCHEMA,
+    DEFAULT_SETTINGS: DEFAULT_SETTINGS,
+    versionOf: versionOf,
+    upgradeRecord: upgradeRecord,
+    readSnapshotStore: readSnapshotStore,
+    assembleSnapshots: assembleSnapshots,
+    cleanSettings: cleanSettings,
+    readSettings: readSettings,
+    mergeSettings: mergeSettings,
     toMillis: toMillis,
     decodeEntities: decodeEntities
   };

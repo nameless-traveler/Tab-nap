@@ -15,7 +15,7 @@ The plan and the reasoning are in [ROADMAP.md](ROADMAP.md). This file is the wor
 | T-03 | Signed build | P0 | S | M1 | T-02 | [ ] |
 | T-04 | First-run disclosure for snapshots | P0 | S | M1 | none | [ ] |
 | T-05 | Snapshot health and visibility | P0 | M | M1 | none | [ ] |
-| T-06 | Version the stored data, with a migration test | P0 | S | M1 | none | [ ] |
+| T-06 | Version the stored data, with a migration test | P0 | S | M1 | none | [x] done |
 | T-07 | Privacy controls: exclusions, export notice, delete wording | P1 | M | M1 | T-04 | [ ] |
 | T-10 | "Recover" view | P0 | L | M2 | T-05, T-06 | [ ] |
 | T-11 | Hint after a restart that lost tabs | P1 | M | M2 | T-05 | [ ] |
@@ -77,6 +77,20 @@ Done. The README intro and comparison table, the manager's notes and `docs/FIREF
 - Snapshots and settings carry a `schema` number. A record without one is treated as version 1.
 - Reading tolerates unknown extra fields and refuses, without deleting, data from a newer version.
 - A fixture of version-1 data is committed and a test loads it with the current code; the process for adding version 2 is written in a comment next to the code.
+
+**Done.** Snapshots and settings are stamped `schema: 1` when written, and a record without one is read as version 1. The reading rules and the steps for adding version 2 are in the comment "Stored data: versions" in `extension/lib/lsr.js`. `tests/fixtures/storage-v1.json` is what 1.1.1 really wrote (invented tabs); it is frozen, so never edit or regenerate it. Tests: `tests/lsr.test.js`, `tests/storage-schema.test.js`, the panel tests in `tests/manager.test.js`, and the real-Firefox suite "stored data versions (T-06)".
+
+**Decision (maintainer, 2026-12-20): data this version cannot read** (written by a newer version, or damaged). Split by who acts:
+- Automatic actions (saving, pruning, archiving, migrating, settings sync) never delete, overwrite or rewrite data they cannot read. Unreadable records are written back unchanged. If the stored container itself is not recognised (`lsr_snapshots` is not a list), nothing is written to it and snapshots pause with a clear message.
+- The person's own *Delete all* erases everything, unreadable data included, and its confirmation says how many entries this version cannot read.
+- A settings change touches only settings and keeps the fields this version does not know.
+- Unreadable entries are shown as a count in the panel, never silently hidden.
+- Two bugs fixed with it: `pruneSnapshots` dropped records it did not understand, and `loadSnaps` returned `[]` for a stored value that was not a list, so the next save overwrote it.
+
+**Choices made while implementing, for the maintainer to confirm or change:**
+- Settings from a newer version (or damaged): the manager shows the defaults, automatic snapshots and the closed-window archive pause (the person may have turned them off, and this version cannot tell), the controls are locked, and a settings change is refused instead of overwriting. *Save a snapshot now* still works.
+- Unreadable entries are not aged out. They stay until *Delete all*, so going back to an older release and forward again loses nothing.
+- Records of this version that are readable but have a `source` other than `auto` or `closed` are kept as they are rather than thinned.
 
 ### T-07 Privacy controls
 **Why:** tab titles and addresses can expose private documents or internal dashboards.

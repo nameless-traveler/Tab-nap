@@ -278,9 +278,19 @@ async function runRestore(groups, options) {
 const SNAP_KEY = 'lsr_snapshots';
 const SETTINGS_KEY = 'lsr_settings';
 const ALARM = 'lsr-snapshot';
-const DEFAULT_SETTINGS = { snapshots: true, intervalMin: 5 };
 
-let settings = Object.assign({}, DEFAULT_SETTINGS);
+/*
+ * Stored data carries a `schema` number, and data this version cannot read is
+ * never deleted or rewritten by anything automatic. The rules, and how to add
+ * version 2, are written in lib/lsr.js (see "Stored data: versions").
+ */
+const PAUSED = {
+  container: 'Snapshots are paused. The snapshots saved on this computer are in a format this version of Tab Nap does not recognise, probably because a newer version wrote them. Nothing is saved or changed, so nothing is lost. Update Tab Nap, or use Delete all to erase them and start again.',
+  settings: 'Automatic snapshots are paused. Your snapshot settings were saved by a newer version of Tab Nap, which this version cannot read, so it will not guess. Nothing is changed. Update Tab Nap to change them.'
+};
+
+let settings = Object.assign({}, LSR.DEFAULT_SETTINGS);
+let settingsUnreadable = false; // stored settings are from a newer version (or damaged): automatic snapshots wait
 let chain = Promise.resolve(); // storage writes happen one at a time
 let archiveTimer = null;
 let archiveDelay = 800;
@@ -295,28 +305,33 @@ function newId() {
   return Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 }
 
+/** What is stored: { recognised, items (readable), unreadable }. See LSR.readSnapshotStore. */
 async function loadSnaps() {
   const r = await browser.storage.local.get(SNAP_KEY);
-  return Array.isArray(r[SNAP_KEY]) ? r[SNAP_KEY] : [];
+  return LSR.readSnapshotStore(r[SNAP_KEY]);
 }
 
-async function saveSnaps(list) {
-  await browser.storage.local.set({ [SNAP_KEY]: LSR.pruneSnapshots(list, Date.now()) });
+/** Write the readable `items` back with every unreadable entry exactly as it was. Never touches a container it does not recognise. */
+async function saveSnaps(store, items) {
+  if (!store.recognised) throw new Error(PAUSED.container);
+  await browser.storage.local.set({ [SNAP_KEY]: LSR.assembleSnapshots(items, store.unreadable, Date.now()) });
 }
 
-function cleanSettings(raw) {
-  const out = Object.assign({}, DEFAULT_SETTINGS);
-  if (raw && typeof raw.snapshots === 'boolean') out.snapshots = raw.snapshots;
-  const n = Math.round(Number(raw && raw.intervalMin));
-  if (n >= 1 && n <= 240) out.intervalMin = n;
-  return out;
+/** Why snapshots are paused, or null. A container we do not recognise also blocks manual snapshots; unreadable settings only the automatic ones. */
+function pausedFor(store) {
+  if (!store.recognised) return { reason: 'container', message: PAUSED.container };
+  if (settingsUnreadable) return { reason: 'settings', message: PAUSED.settings };
+  return null;
 }
 
+/** Reads the stored settings and schedules the timer. It never writes: unreadable settings are left exactly as they are. */
 async function applySettings() {
   const r = await browser.storage.local.get(SETTINGS_KEY);
-  settings = cleanSettings(r[SETTINGS_KEY]);
+  const read = LSR.readSettings(r[SETTINGS_KEY]);
+  settings = read.settings;
+  settingsUnreadable = read.state === 'unreadable';
   await browser.alarms.clear(ALARM);
-  if (settings.snapshots) {
+  if (settings.snapshots && !settingsUnreadable) {
     browser.alarms.create(ALARM, { delayInMinutes: 1, periodInMinutes: settings.intervalMin });
   }
 }
@@ -353,24 +368,25 @@ async function collectOpenWindows() {
 
 /** Save the open windows. Returns the new snapshot's id, or null if nothing changed. */
 async function takeSnapshot(force) {
-  if (!settings.snapshots && !force) return null;
+  if ((!settings.snapshots || settingsUnreadable) && !force) return null;
   const windows = await collectOpenWindows();
   const count = countTabs(windows);
   if (!count) return null;
   const sig = LSR.signature(windows);
   return locked(async function () {
-    const list = await loadSnaps();
-    const last = list.find(function (s) { return s.source === 'auto'; });
+    const store = await loadSnaps();
+    if (!store.recognised) return null;
+    const last = store.items.find(function (s) { return s.source === 'auto'; });
     if (last && last.sig === sig && last.tabCount === count) return null;
-    const snap = { id: newId(), time: Date.now(), source: 'auto', sig: sig, tabCount: count, windows: windows };
-    await saveSnaps([snap].concat(list));
+    const snap = { schema: LSR.SNAPSHOT_SCHEMA, id: newId(), time: Date.now(), source: 'auto', sig: sig, tabCount: count, windows: windows };
+    await saveSnaps(store, [snap].concat(store.items));
     return snap.id;
   });
 }
 
 /** Copy the windows Firefox lists as recently closed into our own archive. */
 async function archiveClosedWindows() {
-  if (!settings.snapshots) return;
+  if (!settings.snapshots || settingsUnreadable) return;
   let closed = [];
   try {
     closed = await browser.sessions.getRecentlyClosed({ maxResults: 25 });
@@ -389,19 +405,21 @@ async function archiveClosedWindows() {
   });
   if (!items.length) return;
   await locked(async function () {
-    const list = await loadSnaps();
+    const store = await loadSnaps();
+    if (!store.recognised) return;
+    const list = store.items;
     let added = false;
     items.forEach(function (it) {
       const sig = LSR.signature([{ tabs: it.tabs }]);
       const known = list.some(function (s) { return s.source === 'closed' && s.sig === sig && s.tabCount === it.tabs.length; });
       if (known) return;
       list.push({
-        id: newId(), time: it.time, source: 'closed', sig: sig, tabCount: it.tabs.length,
+        schema: LSR.SNAPSHOT_SCHEMA, id: newId(), time: it.time, source: 'closed', sig: sig, tabCount: it.tabs.length,
         windows: [{ kind: 'closed', label: 'Closed window', tabs: it.tabs }]
       });
       added = true;
     });
-    if (added) await saveSnaps(list);
+    if (added) await saveSnaps(store, list);
   });
 }
 
@@ -411,26 +429,47 @@ function describeSnap(s) {
 
 async function handleSnapshotMessage(msg) {
   switch (msg.type) {
-    case 'lsr-snap-list':
-      return { settings: settings, items: (await loadSnaps()).map(describeSnap) };
+    case 'lsr-snap-list': {
+      const store = await loadSnaps();
+      // `unreadable` counts entries this version cannot read (they are kept untouched and not listed);
+      // `paused` says why nothing is being saved, or is null.
+      return {
+        settings: settings,
+        items: store.items.map(describeSnap),
+        unreadable: store.unreadable.length,
+        paused: pausedFor(store)
+      };
+    }
     case 'lsr-snap-get': {
-      const found = (await loadSnaps()).find(function (s) { return s.id === msg.id; });
+      const found = (await loadSnaps()).items.find(function (s) { return s.id === msg.id; });
       return found ? { time: found.time, source: found.source, windows: found.windows } : null;
     }
     case 'lsr-snap-delete':
-      await locked(async function () {
-        await saveSnaps((await loadSnaps()).filter(function (s) { return s.id !== msg.id; }));
+      return locked(async function () {
+        const store = await loadSnaps();
+        if (!store.recognised) return { ok: false, error: PAUSED.container };
+        await saveSnaps(store, store.items.filter(function (s) { return s.id !== msg.id; }));
+        return { ok: true };
       });
-      return { ok: true };
     case 'lsr-snap-clear':
+      // The person's own "Delete all" erases everything, including what this version cannot read.
       await locked(function () { return browser.storage.local.set({ [SNAP_KEY]: [] }); });
       return { ok: true };
-    case 'lsr-snap-now':
+    case 'lsr-snap-now': {
+      if (!(await loadSnaps()).recognised) return { ok: false, error: PAUSED.container };
       return { ok: true, saved: (await takeSnapshot(true)) !== null };
+    }
     case 'lsr-settings-set':
-      await browser.storage.local.set({ [SETTINGS_KEY]: cleanSettings(msg.settings) });
-      await applySettings();
-      return { ok: true, settings: settings };
+      // Only the settings are touched, and fields this version does not know are kept.
+      // Settings written by a newer version are not overwritten.
+      return locked(async function () {
+        const r = await browser.storage.local.get(SETTINGS_KEY);
+        const read = LSR.readSettings(r[SETTINGS_KEY]);
+        if (read.state === 'unreadable') return { ok: false, error: PAUSED.settings };
+        await browser.storage.local.set({ [SETTINGS_KEY]: LSR.mergeSettings(read.stored, msg.settings) });
+        await applySettings();
+        return { ok: true, settings: settings };
+      });
     default:
       return undefined;
   }

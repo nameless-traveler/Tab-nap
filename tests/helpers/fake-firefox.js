@@ -31,7 +31,9 @@ function makeFirefox(opts = {}) {
   const wins = new Map();
   const bgListeners = [];
   const pageListeners = [];
-  const store = new Map(); // storage.local
+  const store = new Map(); // storage.local; values are kept as JSON text, like the real structured clone
+  const writes = []; // every key ever passed to storage.local.set, in order
+  Object.keys(opts.storage || {}).forEach((k) => store.set(k, JSON.stringify(opts.storage[k]))); // data that was there before the extension started
   const storageListeners = [];
   const alarms = new Map();
   const alarmListeners = [];
@@ -105,7 +107,7 @@ function makeFirefox(opts = {}) {
         },
         set: async (obj) => {
           const changes = {};
-          Object.keys(obj).forEach((k) => { store.set(k, JSON.stringify(obj[k])); changes[k] = { newValue: obj[k] }; });
+          Object.keys(obj).forEach((k) => { store.set(k, JSON.stringify(obj[k])); writes.push(k); changes[k] = { newValue: obj[k] }; });
           storageListeners.forEach((f) => f(changes, 'local'));
         }
       },
@@ -138,7 +140,7 @@ function makeFirefox(opts = {}) {
     }
   }));
   return {
-    wins, bg, page, store, alarms,
+    wins, bg, page, store, writes, alarms,
     setClosed: (list) => { closedList = list; },
     fireAlarm: (name) => alarmListeners.forEach((f) => f({ name })),
     fireRemoved: (id) => removedListeners.forEach((f) => f(id))
