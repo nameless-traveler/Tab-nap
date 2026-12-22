@@ -9,11 +9,12 @@ Tab Nap is a Firefox extension that restores windows and tabs selectively and la
 ## How the maintainer works
 
 - **You do not push.** Produce patches with `git format-patch`, numbered after the last one, one logical change per commit. The maintainer names the next patch number in the prompt. The maintainer applies them with `git am` on a branch, opens a pull request for each, and merges them in order.
-- **The maintainer is the author of every commit.** Use the identity already in the history (`git log -1 --format='%an <%ae>'`). Never invent an identity or leave a placeholder email.
+- **The maintainer is the author of every commit.** Use the identity already in the history (`git log -1 --format='%an <%ae>'`): set it with `git config user.name` and `user.email` in each clone, and pass it with `--author` on every commit. Never invent an identity or leave a placeholder email.
 - **Credit AI help with a trailer and no model name or version:** `Co-authored-by: Claude <noreply@anthropic.com>` (use the tool's own name if it is not Claude).
 - **Commit style:** Conventional Commits (`feat:`, `fix:`, `docs:`, `test:`, `ci:`, `chore:`). The body explains why, not only what. Every commit must pass the checks on its own.
 - **Fetch `origin/main` right before you export.** Dependabot merges change `package.json` and `package-lock.json`, and a patch built on an older base fails to apply (this happened once). If the lockfile conflicts, keep main's version and run `npm install --package-lock-only`.
-- **Prove the patch applies:** clone `main` fresh, run `git am` on it, then run every check below from a clean `npm ci`.
+- **Prove the patch applies:** clone `main` fresh, run `git am` on it, then run every check below from a clean `npm ci`. If a patch needs one that is not merged yet, start its branch from the earlier one, number them in that order, and prove that they apply together, in that order.
+- **Give a pull request description with each patch:** what and why, what changed, how you tested it, and what you could not verify. Name any earlier patch it depends on.
 
 ## Checks (all must pass, on a fresh clone)
 
@@ -73,6 +74,7 @@ Messages between the manager and the background page: `lsr-restore`, `lsr-cancel
 - Opening a tab in a container needs the `cookies` permission (kept optional). `contextualIdentities` cannot be an optional permission, so the code does not look containers up: a container id that no longer exists is expected to be refused by Firefox, and the restore then falls back to the default container. That fallback has only been tested against the simulation, not in a real Firefox; add a real check if you touch it.
 - The manifest's `data_collection_permissions` key needs Firefox 140 (desktop) or 142 (Android), and `web-ext lint` applies one minimum to both, which is why the minimum is 142 (see T-26).
 - `.github/dependabot.yml`: the `semver-*-days` cooldown options are rejected for the `github-actions` ecosystem. The public JSON schema does not catch this; only GitHub does.
+- The real-Firefox helpers in `tests/e2e/helpers.js` can seed and read the real extension's storage, restart its background script, break its storage writes and read the toolbar button's tooltip. The comment at the top of that file lists them and what Firefox does. The tests share one Firefox, so reset what a test changes, and remember that the snapshot timer first fires a minute after the extension starts.
 - In the real-Firefox tests, WebDriver cannot navigate to a `moz-extension:` address, so the manager page is opened from Firefox's privileged context, which needs the environment variable `MOZ_REMOTE_ALLOW_SYSTEM_ACCESS=1` (the helpers set it). Close windows from the privileged side (`win.close()`) so Firefox records them as closed. Give every session file a unique name, because the tests wait for the manager to mention it. Read text inside a collapsed `<details>` with `textContent`, since `getText()` skips it.
 
 ## Decisions that belong to the maintainer
@@ -90,3 +92,4 @@ Do not decide these. Ask, and record the answer in `docs/TASKS.md`.
 - The README and the changelog say what changed, if a user could notice it
 - The task's status in `docs/TASKS.md` is updated
 - A change that touches a browser API has been run in a real Firefox, not only in the simulation
+- Each new test has been seen to fail: undo the fix or the feature for a moment, watch the test go red, then restore the file and check it with `git diff`. A test that passes the first time may check nothing.
