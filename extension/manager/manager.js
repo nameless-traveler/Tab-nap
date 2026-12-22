@@ -648,6 +648,22 @@
     }
   }
 
+  /** Finish a stopped restore: the background page still holds what it had not opened. */
+  async function resumeRestore() {
+    $('#result').hidden = true;
+    $('#bar').hidden = false; // the Stop button lives there
+    setRunning(true);
+    renderProgress({ total: 0, done: 0, windowsDone: 0, windowsTotal: 1, running: true });
+    try {
+      var win = await browser.windows.getCurrent();
+      var res = await browser.runtime.sendMessage({ type: 'lsr-resume', windowId: win.id });
+      if (!res || !res.ok) throw new Error((res && res.error) || 'The background page did not answer.');
+    } catch (e) {
+      setRunning(false);
+      setStatus(e.message || String(e), 'error');
+    }
+  }
+
   function renderProgress(s) {
     var prog = $('#prog');
     prog.max = Math.max(s.total || 0, 1);
@@ -681,6 +697,10 @@
     if (s.inContainer) boxes.push(plural(s.inContainer, 'tab') + ' opened in their original containers.');
     if (s.containerFallback) boxes.push(plural(s.containerFallback, 'tab') + ' opened in the default container because their container no longer exists.');
     if (boxes.length) $('#result-text').textContent += ' ' + boxes.join(' ');
+
+    var left = s.cancelled ? s.remaining || 0 : 0;
+    $('#resume').hidden = !left;
+    $('#resume').textContent = 'Restore the rest (' + plural(left, 'tab') + ')';
 
     var errs = $('#result-errors');
     errs.replaceChildren.apply(errs, (s.errors || []).map(function (e) { return h('li', { text: e }); }));
@@ -800,6 +820,7 @@
 
     $('#restore').addEventListener('click', startRestore);
     $('#stop').addEventListener('click', function () { browser.runtime.sendMessage({ type: 'lsr-cancel' }); });
+    $('#resume').addEventListener('click', resumeRestore);
     $('#copy-skipped').addEventListener('click', copySkipped);
     $('#use-containers').addEventListener('change', onContainerToggle);
 
@@ -807,11 +828,13 @@
       if (msg && msg.type === 'lsr-progress') renderProgress(msg.state);
     });
 
-    // If a restore is still running (page was reopened), pick up its progress.
+    // If the page was reopened, pick up a running restore, or a stopped one that can be finished.
     browser.runtime.sendMessage({ type: 'lsr-status' }).then(function (s) {
       if (s && s.running) {
         $('#bar').hidden = false;
         renderProgress(s);
+      } else if (s && s.cancelled && s.remaining) {
+        showResult(s);
       }
     }).catch(function () {});
   }

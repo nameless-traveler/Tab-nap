@@ -162,6 +162,27 @@ const fixStorageWrites = (driver) => inExtension(driver, `
   const bg = await browser.runtime.getBackgroundPage();
   if (bg.__realSet) { bg.browser.storage.local.set = bg.__realSet; delete bg.__realSet; }`);
 
+/**
+ * Make the real background page's tabs.create wait once it has made `count` tabs, so a test can act
+ * (press Stop, say) at a known point in a restore. releaseTabCreation lets it carry on.
+ */
+const holdTabCreation = (driver, count) => inExtension(driver, `
+  const bg = await browser.runtime.getBackgroundPage();
+  const api = bg.browser.tabs;
+  const real = api.create;
+  let left = args[0];
+  let open;
+  const gate = new bg.Promise((resolve) => { open = resolve; });
+  bg.__release = () => { api.create = real; delete bg.__release; delete bg.__held; open(); };
+  bg.__held = false;
+  api.create = async (props) => {
+    const tab = await real.call(api, props);
+    if (--left === 0) { bg.__held = true; await gate; }
+    return tab;
+  };`, count);
+const tabCreationHeld = (driver) => inExtension(driver, 'return (await browser.runtime.getBackgroundPage()).__held === true;');
+const releaseTabCreation = (driver) => inExtension(driver, 'const bg = await browser.runtime.getBackgroundPage(); if (bg.__release) bg.__release();');
+
 /** Firefox's id for the extension's toolbar button (its add-on id with anything but letters, digits, _ and - turned into _). */
 const BUTTON_ID = GECKO_ID.toLowerCase().replace(/[^a-z0-9_-]/g, '_') + '-browser-action';
 
@@ -268,5 +289,6 @@ function page(driver) {
 module.exports = {
   startServer, writeSession, launch, chrome, INSPECT_TABS, openManager, openFreshManager, restartExtension,
   inExtension, seedStorage, readStorage, breakStorageWrites, fixStorageWrites, toolbarTooltip,
+  holdTabCreation, tabCreationHeld, releaseTabCreation,
   waitFor, page, sleep
 };

@@ -53,7 +53,7 @@ On a normal machine, install Firefox 142 or newer and run `npm run test:e2e` dir
 | `tests/e2e/` | real-Firefox tests |
 | `tests/fixtures/` | synthetic sessions; `make_fixtures.py` regenerates them |
 
-Messages between the manager and the background page: `lsr-restore`, `lsr-cancel`, `lsr-status`, `lsr-progress` (background to page), `lsr-snap-list`, `lsr-snap-get`, `lsr-snap-delete`, `lsr-snap-clear`, `lsr-snap-now` and `lsr-settings-set`. Stored data lives under `lsr_snapshots` and `lsr_settings`. Both carry a `schema` number; before changing what is stored, read the rules and the steps for adding version 2 in `extension/lib/lsr.js` ("Stored data: versions").
+Messages between the manager and the background page: `lsr-restore`, `lsr-resume`, `lsr-cancel`, `lsr-status`, `lsr-progress` (background to page), `lsr-snap-list`, `lsr-snap-get`, `lsr-snap-delete`, `lsr-snap-clear`, `lsr-snap-now` and `lsr-settings-set`. Stored data lives under `lsr_snapshots` and `lsr_settings`. Both carry a `schema` number; before changing what is stored, read the rules and the steps for adding version 2 in `extension/lib/lsr.js` ("Stored data: versions").
 
 ## Rules learned the hard way
 

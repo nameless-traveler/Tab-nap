@@ -21,21 +21,29 @@ function bootManager(opts = {}) {
   const bg = require(bgPath);
   const ready = bg.ready;
 
-  const html = fs.readFileSync(path.join(EXT, 'manager/manager.html'), 'utf8')
-    .replace(/<script src="[^"]*"><\/script>/g, '')
-    .replace(/<link[^>]*stylesheet[^>]*>/, '');
-  const dom = new JSDOM(html, { runScripts: 'outside-only', pretendToBeVisual: true });
+  /** Open a manager page on the running background page, as reopening the tab does. */
+  const openPage = () => {
+    const html = fs.readFileSync(path.join(EXT, 'manager/manager.html'), 'utf8')
+      .replace(/<script src="[^"]*"><\/script>/g, '')
+      .replace(/<link[^>]*stylesheet[^>]*>/, '');
+    const dom = new JSDOM(html, { runScripts: 'outside-only', pretendToBeVisual: true });
+    const w = dom.window;
+    w.browser = ff.page;
+    w.LSR = LSR;
+    w.Element.prototype.scrollIntoView = () => {};
+    w.matchMedia = () => ({ matches: true });
+    if (opts.now) w.Date.now = () => opts.now;
+    w.eval(fs.readFileSync(path.join(EXT, 'manager/manager.js'), 'utf8'));
+    return dom;
+  };
+  const dom = openPage();
   const w = dom.window;
-  w.browser = ff.page;
-  w.LSR = LSR;
-  w.Element.prototype.scrollIntoView = () => {};
-  w.matchMedia = () => ({ matches: true });
-  if (opts.now) w.Date.now = () => opts.now;
-  w.eval(fs.readFileSync(path.join(EXT, 'manager/manager.js'), 'utf8'));
 
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const page = {
     w, ff, bg, wait, ready,
+    /** A second manager page over the same Firefox; returns its document. */
+    reopen: () => openPage().window.document,
     $: (s) => w.document.querySelector(s),
     $$: (s) => [...w.document.querySelectorAll(s)],
     /** Drop a fixture file (by name in tests/fixtures) onto the page. */
