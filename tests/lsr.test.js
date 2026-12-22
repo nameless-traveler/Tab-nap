@@ -292,3 +292,52 @@ test('pruneSnapshots never drops a record it does not understand, however old', 
   assert.ok(!kept.includes(ordinary), 'an ordinary old record is still thinned away');
   assert.deepEqual(kept, [fresh, ...odd], 'what it understands first, then everything else as it was');
 });
+
+/* ---------------------------- snapshot health ---------------------------- */
+
+test('the stale-snapshot warning: off is reported, a fresh start and a quiet-but-checked session are not', () => {
+  const H = 3600000;
+  const base = { enabled: true, paused: false, lastCheck: null, startedAt: 1000 * H, now: 1000 * H };
+  assert.equal(LSR.snapshotWarning({ ...base, enabled: false }), 'off');
+  assert.equal(LSR.snapshotWarning({ ...base, enabled: false, paused: true }), 'off', 'off is still off');
+  assert.equal(LSR.snapshotWarning(base), null, 'a session that has just started is not stale');
+  assert.equal(LSR.snapshotWarning({ ...base, now: base.now + 23 * H }), null);
+  assert.equal(LSR.snapshotWarning({ ...base, now: base.now + 25 * H }), 'stale', 'running for over a day without one successful check');
+  assert.equal(LSR.snapshotWarning({ ...base, now: base.now + 25 * H, paused: true }), null, 'paused has its own message');
+  // The windows may not have changed for days. Checking and finding nothing new still counts.
+  assert.equal(LSR.snapshotWarning({ ...base, lastCheck: base.now + 24 * H, now: base.now + 25 * H }), null);
+  assert.equal(LSR.snapshotWarning({ ...base, lastCheck: base.now + 24 * H, now: base.now + 49 * H }), 'stale');
+  // An old check from a previous run of Firefox does not count against a session that has only just started.
+  assert.equal(LSR.snapshotWarning({ ...base, lastCheck: base.now - 90 * H }), null);
+});
+
+test('a storage error is put in plain words, with Firefox\'s own words kept apart', () => {
+  const full = LSR.describeStorageError(new Error('QuotaExceededError: The quota has been exceeded.'), 'snapshot');
+  assert.match(full.message, /^Tab Nap could not save a snapshot because the storage Firefox gives it, or the disk, is full\. Your open windows are not being backed up until this works\.$/);
+  assert.equal(full.detail, 'QuotaExceededError: The quota has been exceeded.');
+
+  const other = LSR.describeStorageError(new Error('disk I/O error'), 'snapshot');
+  assert.match(other.message, /because Firefox refused to write to its storage\./);
+  assert.ok(!/full/.test(other.message));
+
+  const archive = LSR.describeStorageError('NS_ERROR_FILE_NO_DEVICE_SPACE', 'archive');
+  assert.match(archive.message, /^Tab Nap could not archive a window you closed because .* is full\. Windows you close are not being kept until this works\.$/);
+  assert.equal(archive.detail, 'NS_ERROR_FILE_NO_DEVICE_SPACE');
+
+  assert.equal(LSR.describeStorageError(null, 'snapshot').detail, 'unknown error');
+  assert.equal(LSR.describeStorageError(new Error('x'.repeat(500)), 'snapshot').detail.length, 200);
+});
+
+test('the toolbar tooltip shows the last snapshot, or what is wrong', () => {
+  const last = { time: Date.UTC(2026, 11, 20, 14, 5), windowCount: 2, tabCount: 14 };
+  const when = new Date(last.time).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
+  assert.equal(LSR.tooltipText({ last: null, error: null, warning: null, paused: false }), 'Tab Nap\nNo snapshot yet');
+  assert.equal(LSR.tooltipText({ last, error: null, warning: null, paused: false }), 'Tab Nap\nLast snapshot: ' + when + ' (2 windows, 14 tabs)');
+  assert.match(LSR.tooltipText({ last: { ...last, windowCount: 1, tabCount: 1 } }), /\(1 window, 1 tab\)$/);
+  assert.equal(LSR.tooltipText({ last, error: { what: 'snapshot' }, warning: null, paused: false }).split('\n')[1],
+    'Snapshot problem: could not save. Open Tab Nap to retry.');
+  assert.match(LSR.tooltipText({ last, error: { what: 'archive' } }), /could not archive a closed window/);
+  assert.match(LSR.tooltipText({ last, warning: 'off' }), /\nAutomatic snapshots are off$/);
+  assert.match(LSR.tooltipText({ last, warning: 'stale' }), /\nNo snapshot has been checked for over a day$/);
+  assert.match(LSR.tooltipText({ last, paused: true, warning: 'stale' }), /\nSnapshots are paused$/);
+});

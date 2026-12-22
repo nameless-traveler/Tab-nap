@@ -473,6 +473,54 @@
     $('#snap-clear').disabled = !res.items.length && !unreadable && !unrecognised;
     var ul = $('#snap-list');
     ul.replaceChildren.apply(ul, res.items.map(renderSnapItem));
+    renderHealth(res.health, paused);
+  }
+
+  /**
+   * The line above the panel that says whether the safety net works: the last snapshot and whether the
+   * open windows have changed since, and, when something is wrong, a plain message with a way to retry.
+   */
+  function renderHealth(hl, paused) {
+    var box = $('#snap-health');
+    if (!hl) { box.hidden = true; return; }
+    box.hidden = false;
+    var line;
+    if (paused && paused.reason === 'container') {
+      line = 'Snapshots are paused. See Saved snapshots below.';
+    } else if (hl.last) {
+      line = 'Last snapshot: ' + fmtDate(hl.last.time) + ' (' + fmtAgo(hl.last.time) + '), ' +
+        plural(hl.last.windowCount, 'window') + ', ' + plural(hl.last.tabCount, 'tab') + '.';
+      if (hl.changedSince === true) line += ' Your open windows have changed since.';
+      else if (hl.changedSince === false) line += ' Your open windows have not changed since.';
+    } else {
+      line = 'No snapshot yet.';
+    }
+    $('#snap-last').textContent = line;
+
+    var alertBox = $('#snap-alert');
+    var detail = $('#snap-alert-detail');
+    var retry = $('#snap-retry');
+    var text = '';
+    var kind = 'warn';
+    detail.hidden = true;
+    retry.hidden = true;
+    if (hl.error) {
+      kind = 'error';
+      text = hl.error.message;
+      detail.textContent = 'Firefox said: ' + hl.error.detail + ' (' + fmtDate(hl.error.time) + ')';
+      detail.hidden = false;
+      retry.textContent = 'Try again';
+      retry.hidden = false;
+    } else if (hl.warning === 'off') {
+      text = 'Automatic snapshots are off, so nothing new is being saved and closed windows are not archived. Turn them on under Saved snapshots below.';
+    } else if (hl.warning === 'stale') {
+      text = 'Snapshots are on, but none has been saved or checked for more than a day. Save one now; if this keeps coming back, restart Firefox.';
+      retry.textContent = 'Save a snapshot now';
+      retry.hidden = false;
+    }
+    $('#snap-alert-text').textContent = text;
+    alertBox.dataset.kind = kind;
+    alertBox.hidden = !text;
   }
 
   function entries(n) {
@@ -727,12 +775,14 @@
     $('#snaps').addEventListener('toggle', function (e) { if (e.target.open) refreshSnaps(); });
     $('#snap-on').addEventListener('change', sendSettings);
     $('#snap-interval').addEventListener('change', sendSettings);
-    $('#snap-now').addEventListener('click', async function () {
+    async function saveNow() {
       var r = await send({ type: 'lsr-snap-now' });
       if (r && r.ok === false) setStatus(r.error, 'error');
       else setStatus(r && r.saved ? 'Snapshot saved.' : 'Nothing has changed since the last snapshot.');
       refreshSnaps();
-    });
+    }
+    $('#snap-now').addEventListener('click', saveNow);
+    $('#snap-retry').addEventListener('click', saveNow);
     $('#snap-clear').addEventListener('click', async function () {
       // Ask for the current numbers first, so the question says what will really be erased.
       var text = 'Delete all saved snapshots? This cannot be undone.';

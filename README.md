@@ -106,6 +106,8 @@ You can turn snapshots off, change the interval, save one on demand, or delete o
 
 If the snapshots on your computer were written by a newer version of Tab Nap than the one you have installed (for example after going back to an older release), the older version leaves them exactly as they are and tells you in the panel how many entries it cannot read. If it does not recognise the stored data at all, it pauses and saves nothing, so nothing is overwritten. **Delete all** erases everything, those entries included, and its question says how many there are.
 
+Above the panel, Tab Nap shows when the last snapshot was taken, how many windows and tabs it holds, and whether your open windows have changed since. The tooltip of the toolbar button shows the same. If a snapshot cannot be saved (for example because the disk is full), Tab Nap says so in plain words with a **Try again** button, and it warns you if snapshots are switched off or if none has been saved or checked for more than a day.
+
 **Privacy.** Snapshots hold the addresses and titles of your tabs, saved in the extension's storage inside your Firefox profile on this computer. Nothing is sent anywhere. **Private windows are never saved**, and neither are `about:` pages or the manager itself. Because the extension keeps your browsing record, treat your profile folder with the same care as before, and turn snapshots off if you would rather not have one.
 
 Limits: snapshots only hold what the WebExtension API exposes (address, title, pinned state, last used), not back/forward history. If Firefox crashes, you lose at most the changes since the last snapshot.

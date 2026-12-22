@@ -130,6 +130,33 @@ async function inExtension(driver, body, ...args) {
 const seedStorage = (driver, items) => inExtension(driver, 'await browser.storage.local.set(args[0]);', items);
 const readStorage = (driver, keys) => inExtension(driver, 'return await browser.storage.local.get(args[0]);', keys);
 
+/**
+ * Make the real background page's storage.local.set reject, as a full disk would. Everything else is
+ * real: the alarms, the messages, the page. The manager page's own storage is not affected.
+ */
+const breakStorageWrites = (driver, message) => inExtension(driver, `
+  const bg = await browser.runtime.getBackgroundPage();
+  if (!bg.__realSet) bg.__realSet = bg.browser.storage.local.set;
+  bg.browser.storage.local.set = async () => { throw new Error(args[0]); };`, message);
+
+const fixStorageWrites = (driver) => inExtension(driver, `
+  const bg = await browser.runtime.getBackgroundPage();
+  if (bg.__realSet) { bg.browser.storage.local.set = bg.__realSet; delete bg.__realSet; }`);
+
+/** Firefox's id for the extension's toolbar button (its add-on id with anything but letters, digits, _ and - turned into _). */
+const BUTTON_ID = GECKO_ID.toLowerCase().replace(/[^a-z0-9_-]/g, '_') + '-browser-action';
+
+/**
+ * The tooltip of the real toolbar button, or null while Firefox is still building it. Firefox only keeps
+ * the button of a hidden panel up to date lazily, so the button is first moved onto the toolbar, where the
+ * tooltip follows browserAction.setTitle. The title is applied to the button inside the toolbar item that
+ * carries the extension's id, and that button is what Firefox shows the tooltip of, so that is what is read.
+ */
+async function toolbarTooltip(driver) {
+  await chrome(driver, "if (CustomizableUI.getPlacementOfWidget(arguments[0]).area !== 'nav-bar') CustomizableUI.addWidgetToArea(arguments[0], 'nav-bar');", BUTTON_ID);
+  return chrome(driver, "const n = document.getElementById(arguments[0]); const b = n && n.querySelector('toolbarbutton.webextension-browser-action'); return b ? b.getAttribute('tooltiptext') : null;", BUTTON_ID);
+}
+
 const SUMMARY_READY = /^Saved snapshots \(/;
 
 /** A new manager tab, once the background page has answered (the summary then shows a count). */
@@ -221,5 +248,6 @@ function page(driver) {
 
 module.exports = {
   startServer, writeSession, launch, chrome, INSPECT_TABS, openManager, openFreshManager, restartExtension,
-  inExtension, seedStorage, readStorage, waitFor, page, sleep
+  inExtension, seedStorage, readStorage, breakStorageWrites, fixStorageWrites, toolbarTooltip,
+  waitFor, page, sleep
 };
