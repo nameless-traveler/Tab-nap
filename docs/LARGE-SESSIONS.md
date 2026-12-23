@@ -4,7 +4,7 @@ Measured on 23 December 2026 with Firefox 162, headless, on a modest Linux conta
 
 ## Restore time
 
-Repeat runs on the same machine differed by up to about half: 1,000 tabs took 26 s and 39 s, and 3,000 over six windows 42 s and 58 s. The table shows the first run.
+Repeat runs on the same machine differed a great deal, at times by more than double: 1,000 tabs took between 26 s and 57 s, and 3,000 over six windows between 42 s and 76 s. The table shows the first run of each, which was the quickest.
 
 | Tabs | Windows | Time |
 |---|---|---|

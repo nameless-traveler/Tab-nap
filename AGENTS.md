@@ -33,7 +33,7 @@ npm ci
 npm test          # unit and jsdom UI tests, against a simulated Firefox
 npm run lint      # web-ext lint: 0 errors and 0 warnings
 npm run test:e2e  # the real extension in a real headless Firefox 142+
-npm run test:scale # 1,000 and 3,000 tab restores in a real Firefox (about 90 s here)
+npm run test:scale # 1,000 and 3,000 tab restores in a real Firefox (one to three minutes here)
 npm run build     # produces web-ext-artifacts/tab_nap-<version>.zip
 ```
 
