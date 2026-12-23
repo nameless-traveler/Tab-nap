@@ -79,6 +79,7 @@ Messages between the manager and the background page: `lsr-restore`, `lsr-resume
 ## Facts that cost time to find
 
 - `tabs.create` gets slower as its window fills (measured in `docs/LARGE-SESSIONS.md`), so one window of thousands of tabs takes minutes. It is Firefox's cost, not the extension's.
+- Firefox keeps pinned tabs over a normal quit even with session restore off, so a test that needs a real loss has to close them.
 - `tabs.create({ pinned: true, discarded: true })` fails ("Pinned tabs cannot be created and discarded"). Create the tab discarded, then pin it.
 - Extensions cannot open `about:`, `file:`, `data:` or `javascript:` addresses with `tabs.create`. The restore skips them and lists why.
 - Opening a tab in a container needs the `cookies` permission (kept optional). `contextualIdentities` cannot be an optional permission, so the code does not look containers up: a container id that no longer exists is expected to be refused by Firefox, and the restore then falls back to the default container. That fallback has only been tested against the simulation, not in a real Firefox; add a real check if you touch it.

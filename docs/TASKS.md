@@ -23,7 +23,7 @@ The plan and the reasoning are in [ROADMAP.md](ROADMAP.md). This file is the wor
 | T-13 | Finish a stopped restore | P2 | S | M2 | none | [x] done |
 | T-14 | Show the time a restore took | P3 | XS | M2 | none | [ ] |
 | T-20 | Large sessions: 1,000, 3,000 and 10,000 tabs | P1 | M | M3 | none | [x] done |
-| T-21 | Survive a restart, a crash and an upgrade | P1 | M | M3 | T-06 | [ ] |
+| T-21 | Survive a restart, a crash and an upgrade | P1 | M | M3 | T-06 | [x] done |
 | T-22 | Interrupted restores | P1 | M | M3 | T-13 | [x] done |
 | T-23 | Invalid and inaccessible addresses in a real Firefox | P2 | S | M3 | none | [ ] |
 | T-24 | Automate the Firefox-behaviour measurements | P2 | M | M3 | none | [ ] |
@@ -164,6 +164,8 @@ Done. The README intro and comparison table, the manager's notes and `docs/FIREF
 - A restore after the crash works from them.
 - Data written by the previous release (T-06's fixture) loads in the new one.
 - Optional: the same checks on Firefox ESR as well as the latest release.
+
+**Done.** Tests: `tests/e2e/persistence.e2e.js`, with the extension loaded as a temporary add-on. They were also run by hand on Firefox 153.9 ESR; CI runs only the runner's Firefox.
 
 ### T-22 Interrupted restores
 **Done when**, in a real Firefox:

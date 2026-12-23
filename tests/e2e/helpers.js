@@ -12,6 +12,8 @@
  * comment with the details):
  *   openManager, openFreshManager   open the manager page; WebDriver cannot
  *                                   navigate to moz-extension: addresses itself
+ *   launch, killFirefox             a new Firefox, optionally on a profile that outlives it; end it
+ *                                   without letting it shut down
  *   inExtension, seedStorage,       run code in a manager tab, where `browser` is
  *   readStorage                     the real API; write and read the real storage.local
  *   restartExtension                browser.runtime.reload(): the background script
@@ -92,7 +94,7 @@ function writeSession(server, closedTabs, openTabs = 3) {
  * A new headless Firefox with the extension installed. `profile` names a directory to use in place
  * of a throwaway one, so that a second launch finds what the first left; `prefs` sets preferences.
  */
-async function launch({ profile, prefs = {} } = {}) {
+async function launch({ profile, prefs = {}, extension = EXT } = {}) {
   process.env.MOZ_REMOTE_ALLOW_SYSTEM_ACCESS = '1'; // lets the test look at real tabs
   const options = new firefox.Options();
   options.addArguments('-headless');
@@ -103,8 +105,16 @@ async function launch({ profile, prefs = {} } = {}) {
   let builder = new Builder().forBrowser(Browser.FIREFOX).setFirefoxOptions(options);
   if (process.env.GECKODRIVER) builder = builder.setFirefoxService(new firefox.ServiceBuilder(process.env.GECKODRIVER));
   const driver = await builder.build();
-  await driver.installWebExtension(EXT, { permanent: false });
+  await driver.installWebExtension(extension, { permanent: false });
   return driver;
+}
+
+/** Kill the Firefox process outright, as a crash would, and clear up its driver. */
+async function killFirefox(driver) {
+  const pid = (await driver.getCapabilities()).get('moz:processID');
+  process.kill(pid, 'SIGKILL');
+  await sleep(1500);
+  await driver.quit().catch(() => {}); // there is no browser left to answer
 }
 
 /** Run a script in Firefox's privileged (chrome) context, e.g. to look at the real tab bar. */
@@ -293,7 +303,7 @@ function page(driver) {
 }
 
 module.exports = {
-  startServer, writeSession, launch, chrome, INSPECT_TABS, openManager, openFreshManager, restartExtension,
+  startServer, writeSession, launch, killFirefox, chrome, INSPECT_TABS, openManager, openFreshManager, restartExtension,
   inExtension, seedStorage, readStorage, breakStorageWrites, fixStorageWrites, toolbarTooltip,
   holdTabCreation, tabCreationHeld, releaseTabCreation,
   waitFor, page, sleep
