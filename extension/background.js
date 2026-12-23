@@ -223,6 +223,10 @@ async function restoreGroup(group, opts) {
       if (t.pinned && !isLive) {
         try {
           await browser.tabs.update(tab.id, { pinned: true });
+          // Pinning puts a tab after the other pinned ones, so one that belongs before the loading
+          // tab (or before a tab made before a Stop) is moved back. Firefox ignores a move that
+          // would take it out of the pinned tabs.
+          await browser.tabs.move(tab.id, { index: index });
         } catch (e) {
           /* pinning is cosmetic */
         }

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Fixed: pinned tabs could come back in the wrong order** when the tab chosen to load was a pinned one other than the first.
 - **Large sessions have been measured**, up to 10,000 tabs over 20 windows, with one tab loading in each. Firefox gets slower at adding tabs as a single window fills, so from 1,000 tabs in one window the manager now says before you start that it will take a while. See `docs/LARGE-SESSIONS.md`.
 - **A stopped restore can be finished.** After *Stop*, the result offers *Restore the rest*, which opens only the tabs that were not opened yet and fills the half-done window first.
 - **You can now see that the safety net works.** Above the *Saved snapshots* panel, Tab Nap shows when the last snapshot was taken, how many windows and tabs it holds, and whether your open windows have changed since. The toolbar button's tooltip shows the same.

@@ -123,7 +123,7 @@ describe('Tab Nap in a real Firefox', { timeout: 300000 }, () => {
       ui = page(driver);
       await ui.loadSession(writeSession(server, closed));
       await ui.tickOnlyTheClosedWindow();
-      // Not the default "random": a loading tab among the later pinned ones changes the pinned order.
+      // A fixed loading tab, not the default "random", so that every run does the same thing.
       await driver.executeScript("document.querySelector('input[name=loadMode][value=active]').click()");
       await holdTabCreation(driver, made);
       await ui.click('#restore');
@@ -169,6 +169,47 @@ describe('Tab Nap in a real Firefox', { timeout: 300000 }, () => {
       assert.equal(wins.length, 1);
       assert.equal(wins[0].length, 19);
       assert.equal(wins[0].filter((t) => !t.pending).length, 1);
+    });
+  });
+
+  describe('pinned tab order', () => {
+    const closed = (base) => Array.from({ length: 6 }, (_, i) => ({ url: server.url(base + i), title: `P ${i}`, pinned: i < 3 }));
+    const restore = (tabs, loadIndex) => inExtension(driver, `
+      await browser.runtime.sendMessage({ type: 'lsr-restore', options: { target: 'window' },
+        groups: [{ label: 'P', loadIndex: args[1], tabs: args[0] }] });`, tabs, loadIndex);
+    const finished = () => waitFor(() => inExtension(driver,
+      "return !(await browser.runtime.sendMessage({ type: 'lsr-status' })).running;"), 'the restore to finish');
+    const windowOf = async (tabs) => {
+      await sleep(800);
+      return (await tabsOf()).find((w) => w.some((t) => t.url === tabs[0].url));
+    };
+    const order = (w) => w.map((t) => t.url + (t.pinned ? ' pinned' : ''));
+    const wanted = (tabs) => tabs.map((t) => t.url + (t.pinned ? ' pinned' : ''));
+
+    afterEach(async () => {
+      await releaseTabCreation(driver);
+    });
+
+    it('is kept when the loading tab is the third pinned one', async () => {
+      await openFreshManager(driver);
+      const tabs = closed(6000);
+      await restore(tabs, 2);
+      await finished();
+      assert.deepEqual(order(await windowOf(tabs)), wanted(tabs));
+    });
+
+    it('is kept when that restore is stopped and finished', async () => {
+      await openFreshManager(driver);
+      const tabs = closed(7000);
+      await holdTabCreation(driver, 1);
+      await restore(tabs, 2);
+      await waitFor(() => tabCreationHeld(driver), 'the restore to get partway');
+      await inExtension(driver, "await browser.runtime.sendMessage({ type: 'lsr-cancel' });");
+      await releaseTabCreation(driver);
+      await finished();
+      await inExtension(driver, "await browser.runtime.sendMessage({ type: 'lsr-resume', windowId: (await browser.windows.getCurrent()).id });");
+      await finished();
+      assert.deepEqual(order(await windowOf(tabs)), wanted(tabs));
     });
   });
 
