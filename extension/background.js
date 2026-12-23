@@ -27,6 +27,7 @@ function freshState() {
     waiting: 0, // opened discarded (waiting for a click)
     inContainer: 0, // opened in their original container
     containerFallback: 0, // wanted a container that does not exist, opened in the default one
+    remaining: 0, // tabs a stopped restore has not opened yet
     skipped: [], // { url, title, group, reason }
     errors: []
   };
@@ -34,6 +35,10 @@ function freshState() {
 
 let state = freshState();
 let lastBroadcast = 0;
+// What a stopped restore has not opened yet, for "Restore the rest": { groups, opts }.
+// Kept in memory only, so it ends with Firefox; running the same restore again with
+// "skip duplicates" covers that case.
+let rest = null;
 
 function snapshot(full) {
   const copy = Object.assign({}, state, { skippedCount: state.skipped.length });
@@ -109,15 +114,51 @@ async function createWindow(url, cookieStoreId) {
   }
 }
 
+async function tabIdsIn(windowId) {
+  try {
+    return (await browser.tabs.query({ windowId: windowId })).map(function (t) { return t.id; });
+  } catch (e) {
+    return []; // the window is gone
+  }
+}
+
+/**
+ * Open the group's tabs. Every tab dealt with is marked `handled`, and the tabs made are recorded
+ * on the group (`windowId`, `made`, `liveI`), so that a stopped restore can be finished later.
+ */
 async function restoreGroup(group, opts) {
   const tabs = group.tabs;
-  const liveK = chooseLive(group, opts.loadMode);
-  const inNewWindow = opts.target !== 'current';
-  let windowId = inNewWindow ? null : opts.windowId;
+  let order = null; // finishing a half-done window: the ids of its tabs, left to right
+  if (group.made.length) {
+    const ids = await tabIdsIn(group.windowId);
+    if (ids.length) order = ids;
+    else group.made = []; // that window was closed: what is left is restored like a new group
+  }
+  const resuming = order !== null;
+  const inNewWindow = !resuming && opts.target !== 'current';
+  // When resuming, only a tab that was still due to load does so.
+  const liveK = resuming ? tabs.findIndex(function (t) { return t.i === group.liveI; }) : chooseLive(group, opts.loadMode);
+  let windowId = resuming ? group.windowId : inNewWindow ? null : opts.windowId;
   let nextIndex = 0; // current-window mode: where the next tab goes
   let before = 0; // new-window mode: tabs placed left of the live tab so far
   let count = 1; // new-window mode: tabs in the window so far
   let liveCreated = -1;
+  // Resuming: the tabs made earlier that are still there, to put the missing ones back between them.
+  let later = [];
+  if (resuming) {
+    const there = new Set(order);
+    later = group.made
+      .filter(function (m) { return there.has(m.id); })
+      .sort(function (a, b) { return a.i - b.i; });
+  }
+
+  function made(tab, id, live) {
+    tab.handled = true;
+    group.windowId = windowId;
+    group.made.push({ i: tab.i, id: id });
+    if (live) group.liveI = null;
+  }
+  if (!resuming) group.liveI = tabs[liveK].i;
 
   if (inNewWindow) {
     // The window must open with one real tab. Try the chosen one first; if
@@ -127,45 +168,46 @@ async function restoreGroup(group, opts) {
       try {
         const win = await createWindow(tabs[k].url, tabs[k].cookieStoreId);
         windowId = win.id;
-        if (tabs[k].pinned) {
+        let tabId = win.tabs && win.tabs[0] && win.tabs[0].id;
+        if (tabId == null) tabId = (await tabIdsIn(windowId))[0];
+        if (tabs[k].pinned && tabId != null) {
           try {
-            let tabId = win.tabs && win.tabs[0] && win.tabs[0].id;
-            if (tabId == null) {
-              const found = await browser.tabs.query({ windowId: windowId });
-              tabId = found[0] && found[0].id;
-            }
-            if (tabId != null) await browser.tabs.update(tabId, { pinned: true });
+            await browser.tabs.update(tabId, { pinned: true });
           } catch (e) {
             /* pinning is cosmetic */
           }
         }
         liveCreated = k;
+        made(tabs[k], tabId, true);
         state.loaded++;
         tick();
         break;
       } catch (e) {
-        tabs[k].dead = true;
+        tabs[k].handled = true;
         skipTab(tabs[k], group.label, e);
         tick();
       }
     }
     if (liveCreated < 0) throw new Error('Firefox would not open a window for these tabs.');
-  } else {
+  } else if (!resuming) {
     nextIndex = (await browser.tabs.query({ windowId: windowId })).length;
   }
 
+  let p = 0; // resuming: the first entry of `later` to the right of the current tab
   for (let k = 0; k < tabs.length; k++) {
     if (state.cancelled) break;
     const t = tabs[k];
-    if (t.dead || (inNewWindow && k === liveCreated)) continue;
+    if (t.handled) continue;
 
     const isLive = !inNewWindow && k === liveK;
-    const props = {
-      windowId: windowId,
-      url: t.url,
-      active: false,
-      index: inNewWindow ? (k < liveCreated ? before : count) : nextIndex
-    };
+    let index;
+    if (resuming) {
+      while (p < later.length && later[p].i < t.i) p++;
+      index = p < later.length ? order.indexOf(later[p].id) : order.length;
+    } else {
+      index = inNewWindow ? (k < liveCreated ? before : count) : nextIndex;
+    }
+    const props = { windowId: windowId, url: t.url, active: false, index: index };
     if (t.cookieStoreId) props.cookieStoreId = t.cookieStoreId;
     if (isLive) {
       if (t.pinned) props.pinned = true;
@@ -174,35 +216,84 @@ async function restoreGroup(group, opts) {
       if (t.title) props.title = t.title;
     }
     try {
-      const made = await createTab(props);
+      const tab = await createTab(props);
       // Firefox refuses to create a tab that is both pinned and discarded
       // ("Pinned tabs cannot be created and discarded"), but pinning it
       // afterwards works and keeps it discarded.
       if (t.pinned && !isLive) {
         try {
-          await browser.tabs.update(made.id, { pinned: true });
+          await browser.tabs.update(tab.id, { pinned: true });
         } catch (e) {
           /* pinning is cosmetic */
         }
       }
-      if (inNewWindow) {
+      if (resuming) {
+        order.splice(index, 0, tab.id);
+      } else if (inNewWindow) {
         count++;
         if (k < liveCreated) before++;
       } else {
         nextIndex++;
       }
+      made(t, tab.id, isLive);
       if (isLive) state.loaded++;
       else state.waiting++;
     } catch (e) {
+      t.handled = true;
       skipTab(t, group.label, e);
     }
     tick();
   }
 }
 
+/** Restore prepared groups, and keep what is left if the person presses Stop. */
+async function restoreGroups(groups, opts) {
+  state.windowsTotal = groups.length;
+  state.total = groups.reduce(function (n, g) { return n + g.tabs.length; }, 0);
+  broadcast(true);
+
+  try {
+    for (const g of groups) {
+      if (state.cancelled) break;
+      try {
+        await restoreGroup(g, opts);
+      } catch (e) {
+        state.errors.push(g.label + ': ' + reasonOf(e));
+      }
+      state.windowsDone++;
+      broadcast(true);
+    }
+  } finally {
+    if (state.cancelled) {
+      const left = groups
+        .map(function (g) {
+          return Object.assign({}, g, { tabs: g.tabs.filter(function (t) { return !t.handled; }) });
+        })
+        .filter(function (g) { return g.tabs.length; });
+      state.remaining = left.reduce(function (n, g) { return n + g.tabs.length; }, 0);
+      if (left.length) rest = { groups: left, opts: opts };
+    }
+    state.running = false;
+    state.finished = true;
+    broadcast(true);
+  }
+}
+
+/** Finish a stopped restore. `windowId` is the window the person asked from. */
+async function resumeRestore(windowId) {
+  const todo = rest;
+  rest = null;
+  state = freshState();
+  state.running = true;
+  const opts = Object.assign({}, todo.opts);
+  if (opts.target === 'current' && !(await tabIdsIn(opts.windowId)).length) opts.windowId = windowId;
+  await restoreGroups(todo.groups, opts);
+}
+
 async function runRestore(groups, options) {
   state = freshState();
   state.running = true;
+  rest = null; // a new restore replaces whatever an earlier stopped one left
   const opts = {
     target: options && options.target === 'current' ? 'current' : 'window',
     windowId: options && options.windowId,
@@ -243,28 +334,9 @@ async function runRestore(groups, options) {
         tabs.push(tab);
       }
     });
-    if (tabs.length) prepared.push({ label: g.label, tabs: tabs, loadIndex: g.loadIndex });
+    if (tabs.length) prepared.push({ label: g.label, tabs: tabs, loadIndex: g.loadIndex, made: [] });
   }
-  state.windowsTotal = prepared.length;
-  state.total = prepared.reduce(function (n, g) { return n + g.tabs.length; }, 0);
-  broadcast(true);
-
-  try {
-    for (const g of prepared) {
-      if (state.cancelled) break;
-      try {
-        await restoreGroup(g, opts);
-      } catch (e) {
-        state.errors.push(g.label + ': ' + reasonOf(e));
-      }
-      state.windowsDone++;
-      broadcast(true);
-    }
-  } finally {
-    state.running = false;
-    state.finished = true;
-    broadcast(true);
-  }
+  await restoreGroups(prepared, opts);
 }
 
 /* --------------------------- snapshots --------------------------- */
@@ -610,6 +682,11 @@ browser.runtime.onMessage.addListener(function (msg) {
     case 'lsr-restore':
       if (state.running) return Promise.resolve({ ok: false, error: 'A restore is already running.' });
       runRestore(msg.groups, msg.options).catch(function (e) { console.error(e); });
+      return Promise.resolve({ ok: true });
+    case 'lsr-resume':
+      if (state.running) return Promise.resolve({ ok: false, error: 'A restore is already running.' });
+      if (!rest) return Promise.resolve({ ok: false, error: 'There is nothing left to restore from the stopped run.' });
+      resumeRestore(msg.windowId).catch(function (e) { console.error(e); });
       return Promise.resolve({ ok: true });
     case 'lsr-cancel':
       state.cancelled = true;

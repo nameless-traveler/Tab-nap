@@ -13,7 +13,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const {
   startServer, writeSession, launch, chrome, INSPECT_TABS, openManager, openFreshManager, restartExtension,
-  inExtension, seedStorage, readStorage, breakStorageWrites, fixStorageWrites, toolbarTooltip, waitFor, page, sleep
+  inExtension, seedStorage, readStorage, breakStorageWrites, fixStorageWrites, toolbarTooltip,
+  holdTabCreation, tabCreationHeld, releaseTabCreation, waitFor, page, sleep
 } = require('./helpers.js');
 
 describe('Tab Nap in a real Firefox', { timeout: 300000 }, () => {
@@ -112,6 +113,63 @@ describe('Tab Nap in a real Firefox', { timeout: 300000 }, () => {
     const win = await waitFor(() => windowWith(200), 'a window with 200 tabs');
     assert.equal(win.filter((t) => !t.pending).length, 1);
     assert.equal(server.pagesFetched() - before, 1, 'one page load for 200 tabs');
+  });
+
+  describe('finishing a stopped restore (T-13)', () => {
+    /** Restore 30 tabs (the fifth one loading, three pinned) and press Stop after `made` tabs besides the first. */
+    async function restoreAndStop(base, made) {
+      const closed = Array.from({ length: 30 }, (_, i) => [base + i, `Part ${base + i}`, i < 3]);
+      await openFreshManager(driver);
+      ui = page(driver);
+      await ui.loadSession(writeSession(server, closed));
+      await ui.tickOnlyTheClosedWindow();
+      // Not the default "random": a loading tab among the later pinned ones changes the pinned order.
+      await driver.executeScript("document.querySelector('input[name=loadMode][value=active]').click()");
+      await holdTabCreation(driver, made);
+      await ui.click('#restore');
+      await waitFor(() => tabCreationHeld(driver), 'the restore to get partway');
+      await ui.click('#stop');
+      await releaseTabCreation(driver);
+      await waitFor(async () => !(await ui.isHidden('#result')), 'the stopped restore to report');
+      return closed.map(([n]) => server.url(n));
+    }
+    const ours = async (all) => (await tabsOf()).map((w) => w.filter((t) => all.includes(t.url))).filter((w) => w.length);
+    afterEach(async () => {
+      await releaseTabCreation(driver);
+    });
+
+    it('opens only what is missing, into the half-done window, in the original order', async () => {
+      const fetched = server.pagesFetched();
+      const all = await restoreAndStop(3000, 10);
+      assert.equal((await ours(all))[0].length, 11);
+      assert.equal(await ui.text('#resume'), 'Restore the rest (19 tabs)');
+
+      await ui.click('#resume');
+      await waitFor(async () => (await ui.text('#result-title')) === 'Restore finished', 'the rest to be restored');
+      await sleep(1000);
+      const wins = await ours(all);
+      assert.equal(wins.length, 1, 'no second window');
+      assert.deepEqual(wins[0].map((t) => t.url), all, 'every address once, in order');
+      assert.deepEqual(wins[0].map((t, i) => t.pinned ? i : -1).filter((i) => i >= 0), [0, 1, 2]);
+      assert.equal(wins[0].filter((t) => !t.pending).length, 1);
+      assert.equal(server.pagesFetched() - fetched, 1, 'still one page load for the window');
+      assert.equal(await (await ui.$('#resume')).isDisplayed(), false, 'the offer is gone');
+    });
+
+    it('opens the missing tabs in a new window when the half-done one was closed', async () => {
+      const all = await restoreAndStop(4000, 10);
+      await chrome(driver, `
+        for (const win of Services.wm.getEnumerator('navigator:browser')) {
+          if (win.gBrowser.tabs.length === 11) win.close();
+        }`);
+      await ui.click('#resume');
+      await waitFor(async () => (await ui.text('#result-title')) === 'Restore finished', 'the rest to be restored');
+      await sleep(1000);
+      const wins = await ours(all);
+      assert.equal(wins.length, 1);
+      assert.equal(wins[0].length, 19);
+      assert.equal(wins[0].filter((t) => !t.pending).length, 1);
+    });
   });
 
   describe('stored data versions (T-06)', () => {

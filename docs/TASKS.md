@@ -20,7 +20,7 @@ The plan and the reasoning are in [ROADMAP.md](ROADMAP.md). This file is the wor
 | T-10 | "Recover" view | P0 | L | M2 | T-05, T-06 | [ ] |
 | T-11 | Hint after a restart that lost tabs | P1 | M | M2 | T-05 | [ ] |
 | T-12 | Discoverability: shortcut, first-run steps, tooltip | P1 | S | M2 | T-04 | [ ] |
-| T-13 | Finish a stopped restore | P2 | S | M2 | none | [ ] |
+| T-13 | Finish a stopped restore | P2 | S | M2 | none | [x] done |
 | T-14 | Show the time a restore took | P3 | XS | M2 | none | [ ] |
 | T-20 | Large sessions: 1,000, 3,000 and 10,000 tabs | P1 | M | M3 | none | [ ] |
 | T-21 | Survive a restart, a crash and an upgrade | P1 | M | M3 | T-06 | [ ] |
