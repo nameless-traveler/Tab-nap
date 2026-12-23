@@ -11,7 +11,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const {
-  startServer, launch, chrome, INSPECT_TABS, openManager, inExtension, page,
+  startServer, launch, killFirefox, chrome, INSPECT_TABS, openManager, inExtension, page,
   holdTabCreation, tabCreationHeld, releaseTabCreation, waitFor, sleep
 } = require('./helpers.js');
 
@@ -164,10 +164,7 @@ describe('a Firefox killed mid-restore (T-22)', () => {
     await waitFor(() => tabCreationHeld(driver), 'the restore to get partway');
     await sleep(4000); // long enough for Firefox to have saved its session
 
-    const pid = (await driver.getCapabilities()).get('moz:processID');
-    process.kill(pid, 'SIGKILL');
-    await sleep(1500);
-    await driver.quit().catch(() => {}); // there is no browser left to answer
+    await killFirefox(driver);
     driver = null;
     driver = await launch({ profile, prefs });
 
