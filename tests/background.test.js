@@ -192,5 +192,8 @@ test('a pinned loading tab in the current window is created pinned', async () =>
   const tabs = mkTabs(3, (i) => ({ pinned: i < 2 }));
   await bg.runRestore([{ label: 'W', loadIndex: 0, tabs }], { target: 'current', windowId: 1 });
   const host = ff.wins.get(1);
-  assert.deepEqual(host.tabs.slice(1).map((t) => [t.pinned, t.discarded]), [[true, false], [true, true], [false, true]]);
+  // Pinned tabs go ahead of every other tab in the window, the manager's included.
+  assert.equal(host.tabs[2].id, 999);
+  const restored = host.tabs.filter((t) => t.id !== 999);
+  assert.deepEqual(restored.map((t) => [t.pinned, t.discarded]), [[true, false], [true, true], [false, true]]);
 });

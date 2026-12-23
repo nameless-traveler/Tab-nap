@@ -45,6 +45,7 @@ function makeFirefox(opts = {}) {
   const checkStore = (id) => {
     if (id && !containers.includes(id)) throw new Error('No cookie store exists with ID ' + id);
   };
+  const pinnedCount = (w) => w.tabs.filter((t) => t.pinned).length;
   const mkTab = (p, w) => ({
     id: nextTab++,
     windowId: w.id,
@@ -87,7 +88,10 @@ function makeFirefox(opts = {}) {
         checkStore(p.cookieStoreId);
         const w = wins.get(p.windowId);
         const t = mkTab(p, w);
-        w.tabs.splice(p.index == null ? w.tabs.length : p.index, 0, t);
+        // As in real Firefox: pinned tabs stay ahead of the others, whatever index is asked for.
+        const at = p.index == null ? w.tabs.length : p.index;
+        const n = pinnedCount(w);
+        w.tabs.splice(p.pinned ? Math.min(at, n) : Math.max(at, n), 0, t);
         return t;
       },
       query: async (q = {}) => {
@@ -95,7 +99,26 @@ function makeFirefox(opts = {}) {
         return q.windowId == null ? all : all.filter((t) => t.windowId === q.windowId);
       },
       update: async (id, props) => {
-        for (const w of wins.values()) Object.assign(w.tabs.find((t) => t.id === id) || {}, props);
+        for (const w of wins.values()) {
+          const t = w.tabs.find((x) => x.id === id);
+          if (!t) continue;
+          if (props.pinned && !t.pinned) { // pinning puts a tab after the other pinned ones
+            w.tabs.splice(w.tabs.indexOf(t), 1);
+            w.tabs.splice(pinnedCount(w), 0, t);
+          }
+          Object.assign(t, props);
+        }
+      },
+      move: async (id, { index }) => {
+        for (const w of wins.values()) {
+          const from = w.tabs.findIndex((x) => x.id === id);
+          if (from < 0) continue;
+          const [t] = w.tabs.splice(from, 1);
+          const n = pinnedCount(w);
+          // Firefox ignores, without an error, a move that would mix pinned and other tabs.
+          const allowed = t.pinned ? index <= n : index >= n;
+          w.tabs.splice(allowed ? index : from, 0, t);
+        }
       }
     },
     sessions: { getRecentlyClosed: async () => closedList },
