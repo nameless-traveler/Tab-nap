@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Large sessions have been measured**, up to 10,000 tabs over 20 windows, with one tab loading in each. Firefox gets slower at adding tabs as a single window fills, so from 1,000 tabs in one window the manager now says before you start that it will take a while. See `docs/LARGE-SESSIONS.md`.
 - **A stopped restore can be finished.** After *Stop*, the result offers *Restore the rest*, which opens only the tabs that were not opened yet and fills the half-done window first.
 - **You can now see that the safety net works.** Above the *Saved snapshots* panel, Tab Nap shows when the last snapshot was taken, how many windows and tabs it holds, and whether your open windows have changed since. The toolbar button's tooltip shows the same.
 - **A failed snapshot is no longer silent.** If Tab Nap cannot save a snapshot or archive a closed window (a full disk, say), it says so in plain words, with Firefox's own message and a *Try again* button, instead of only writing to the console. It also warns when snapshots are switched off, or when none has been saved or checked for more than a day.

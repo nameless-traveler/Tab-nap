@@ -25,6 +25,7 @@ npm ci
 npm test          # unit and jsdom UI tests, against a simulated Firefox
 npm run lint      # web-ext lint: 0 errors and 0 warnings
 npm run test:e2e  # the real extension in a real headless Firefox 142+
+npm run test:scale # 1,000 and 3,000 tab restores in a real Firefox (about 90 s here)
 npm run build     # produces web-ext-artifacts/tab_nap-<version>.zip
 ```
 
@@ -69,6 +70,7 @@ Messages between the manager and the background page: `lsr-restore`, `lsr-resume
 
 ## Facts that cost time to find
 
+- `tabs.create` gets slower as its window fills (measured in `docs/LARGE-SESSIONS.md`), so one window of thousands of tabs takes minutes. It is Firefox's cost, not the extension's.
 - `tabs.create({ pinned: true, discarded: true })` fails ("Pinned tabs cannot be created and discarded"). Create the tab discarded, then pin it.
 - Extensions cannot open `about:`, `file:`, `data:` or `javascript:` addresses with `tabs.create`. The restore skips them and lists why.
 - Opening a tab in a container needs the `cookies` permission (kept optional). `contextualIdentities` cannot be an optional permission, so the code does not look containers up: a container id that no longer exists is expected to be refused by Firefox, and the restore then falls back to the default container. That fallback has only been tested against the simulation, not in a real Firefox; add a real check if you touch it.

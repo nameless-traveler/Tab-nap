@@ -8,6 +8,7 @@
 
   var MAX_TICKS = 48; // ticks drawn in a window's tab strip
   var MAX_ROWS = 1500; // rows listed when a window's tabs are expanded
+  var LARGE_WINDOW = 1000; // tabs in one window from which a restore is slow enough to say so
   var CONTAINER_PERMS = { permissions: ['cookies'] };
 
   var groups = [];
@@ -247,9 +248,10 @@
   function updateSummary() {
     var wins = 0;
     var tabs = 0;
+    var largest = 0;
     visibleGroups().forEach(function (g) {
       var n = selIdx(g).length;
-      if (n) { wins++; tabs += n; }
+      if (n) { wins++; tabs += n; largest = Math.max(largest, n); }
     });
     var summary = $('#summary');
     if (!tabs) {
@@ -257,6 +259,12 @@
     } else {
       summary.textContent = plural(tabs, 'tab') + ' selected in ' + plural(wins, 'window') + '. ' +
         plural(wins, 'tab') + ' will load now; ' + (tabs - wins).toLocaleString() + ' will wait until you click them.';
+      // Into this window, everything ticked ends up in one window.
+      var filling = target() === 'current' ? tabs : largest;
+      if (filling >= LARGE_WINDOW) {
+        summary.textContent += ' A window of ' + plural(filling, 'tab') + ' takes a while, because Firefox adds tabs more slowly' +
+          ' as a window fills. You can press Stop and choose Restore the rest later.';
+      }
     }
     $('#restore').disabled = running || !tabs;
     $('#save-json').disabled = !tabs;
@@ -782,6 +790,9 @@
       updateSummary();
     });
 
+    document.querySelectorAll('input[name="target"]').forEach(function (r) {
+      r.addEventListener('change', updateSummary);
+    });
     document.querySelectorAll('input[name="loadMode"]').forEach(function (r) {
       r.addEventListener('change', function () {
         rollLoadIndexes();
