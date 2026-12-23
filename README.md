@@ -157,7 +157,7 @@ Firefox's session files use Mozilla's `mozLz40` container (an LZ4 block with a s
 - **Container tabs open in the default container** unless you tick the container option. It only works for containers that still exist with the same id in the current profile.
 - **`about:` pages, `file:` pages and similar are skipped** (e.g. `about:support`). Firefox does not let extensions open them. They are listed after the restore so you can open them by hand. `about:reader` tabs are converted back to the original article address.
 - **Firefox only remembers a few closed windows** (5 by default; raise `browser.sessionstore.max_windows_undo` in `about:config`), and by default forgets them on restart. For older windows, use a saved snapshot or the session file.
-- **Very large windows take a while.** Firefox adds tabs more slowly as a window fills: on a modest test machine 1,000 tabs in one window took about half a minute and 3,000 nearly five minutes, while 10,000 spread over 20 windows took just over two. The manager says so beforehand, and you can stop and finish later. See [the measurements](docs/LARGE-SESSIONS.md).
+- **Very large windows take a while.** Firefox adds tabs more slowly as a window fills: on a modest test machine 1,000 tabs in one window took from half a minute to a minute and 3,000 nearly five minutes, while 10,000 spread over 20 windows took just over two. The manager says so beforehand, and you can stop and finish later. See [the measurements](docs/LARGE-SESSIONS.md).
 - **Tab groups, window size and position** are not restored.
 - The Session History Scrounger HTML has no "active tab" information, so *The one that was active* loads the first tab for those files.
 
