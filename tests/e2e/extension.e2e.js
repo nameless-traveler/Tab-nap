@@ -213,6 +213,43 @@ describe('Tab Nap in a real Firefox', { timeout: 300000 }, () => {
     });
   });
 
+  describe('hidden controls', () => {
+    /** Elements marked `hidden` that the style sheet shows anyway. */
+    const leaking = () => driver.executeScript(`
+      return [...document.querySelectorAll('[hidden]')].filter((e) => getComputedStyle(e).display !== 'none')
+        .map((e) => e.id || e.className);`);
+    const shown = async (sel) => (await ui.$(sel)).isDisplayed();
+
+    afterEach(async () => {
+      await releaseTabCreation(driver);
+    });
+
+    it('stay out of sight: no progress bar when idle, no match buttons without a search', async () => {
+      await openFreshManager(driver);
+      ui = page(driver);
+      assert.deepEqual(await leaking(), []);
+      await ui.loadSession(writeSession(server, Array.from({ length: 6 }, (_, i) => [8000 + i, `H ${i}`, false])));
+      await ui.tickOnlyTheClosedWindow();
+      assert.deepEqual(await leaking(), []);
+      assert.equal(await shown('#stop'), false);
+      assert.equal(await shown('#restore'), true);
+    });
+
+    it('swap over while a restore runs, and back afterwards', async () => {
+      await holdTabCreation(driver, 2);
+      await ui.click('#restore');
+      await waitFor(() => tabCreationHeld(driver), 'the restore to get partway');
+      assert.deepEqual(await leaking(), []);
+      assert.equal(await shown('#stop'), true);
+      assert.equal(await shown('#restore'), false);
+      await releaseTabCreation(driver);
+      await waitFor(async () => !(await ui.isHidden('#result')), 'the restore to finish');
+      assert.deepEqual(await leaking(), []);
+      assert.equal(await shown('#stop'), false);
+      assert.equal(await shown('#restore'), true);
+    });
+  });
+
   describe('stored data versions (T-06)', () => {
     const SNAPS = 'lsr_snapshots';
     const SETTINGS = 'lsr_settings';
