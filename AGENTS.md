@@ -9,7 +9,15 @@ Tab Nap is a Firefox extension that restores windows and tabs selectively and la
 ## How the maintainer works
 
 - **You do not push.** Produce patches with `git format-patch`, numbered after the last one, one logical change per commit. The maintainer names the next patch number in the prompt. The maintainer applies them with `git am` on a branch, opens a pull request for each, and merges them in order.
-- **The maintainer is the author of every commit.** Use the identity already in the history (`git log -1 --format='%an <%ae>'`): set it with `git config user.name` and `user.email` in each clone, and pass it with `--author` on every commit. Never invent an identity or leave a placeholder email.
+- **The maintainer is the author of every commit.** Use the identity already in the history, skipping bot commits (`git log --format='%an <%ae>' | grep -v '\[bot\]' | head -1`): set it with `git config user.name` and `user.email` in each clone, and pass it with `--author` on every commit. Never invent an identity or leave a placeholder email.
+- **Give a branch name and the commands with each patch.** Name a task's branch like `t-13-restore-the-rest`, anything else like `fix/pinned-order` or `docs/branch-names`. The patches are saved in `~/Downloads`, so write the commands like this, one block per patch, and say which earlier patch must be merged first:
+
+  ```bash
+  git switch main && git pull
+  git switch -c <branch>
+  git am ~/Downloads/<patch file>
+  git push -u origin <branch>
+  ```
 - **Credit AI help with a trailer and no model name or version:** `Co-authored-by: Claude <noreply@anthropic.com>` (use the tool's own name if it is not Claude).
 - **Commit style:** Conventional Commits (`feat:`, `fix:`, `docs:`, `test:`, `ci:`, `chore:`). The body explains why, not only what. Every commit must pass the checks on its own.
 - **Fetch `origin/main` right before you export.** Dependabot merges change `package.json` and `package-lock.json`, and a patch built on an older base fails to apply (this happened once). If the lockfile conflicts, keep main's version and run `npm install --package-lock-only`.
