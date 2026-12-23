@@ -48,6 +48,8 @@ body {
 
 :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 
+/* Several classes set `display`, which would otherwise win over the `hidden` attribute. */
+[hidden] { display: none !important; }
 .visually-hidden {
   position: absolute;
   width: 1px;
