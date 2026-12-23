@@ -88,10 +88,16 @@ function writeSession(server, closedTabs, openTabs = 3) {
   return file;
 }
 
-async function launch() {
+/**
+ * A new headless Firefox with the extension installed. `profile` names a directory to use in place
+ * of a throwaway one, so that a second launch finds what the first left; `prefs` sets preferences.
+ */
+async function launch({ profile, prefs = {} } = {}) {
   process.env.MOZ_REMOTE_ALLOW_SYSTEM_ACCESS = '1'; // lets the test look at real tabs
   const options = new firefox.Options();
   options.addArguments('-headless');
+  if (profile) options.addArguments('-profile', profile);
+  for (const [name, value] of Object.entries(prefs)) options.setPreference(name, value);
   if (process.env.FIREFOX_BIN) options.setBinary(process.env.FIREFOX_BIN);
   options.setPreference('extensions.webextensions.uuids', JSON.stringify({ [GECKO_ID]: UUID }));
   let builder = new Builder().forBrowser(Browser.FIREFOX).setFirefoxOptions(options);

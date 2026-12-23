@@ -6,7 +6,7 @@
   "license": "MIT",
   "scripts": {
     "test": "node --test",
-    "test:e2e": "node scripts/doctor.js --e2e && node --test tests/e2e/extension.e2e.js",
+    "test:e2e": "node scripts/doctor.js --e2e && node --test --test-concurrency=1 tests/e2e/extension.e2e.js tests/e2e/interrupted.e2e.js",
     "test:scale": "node scripts/doctor.js --e2e && node --test tests/e2e/scale.e2e.js",
     "lint": "web-ext lint --source-dir extension",
     "start": "web-ext run --source-dir extension",
