@@ -133,7 +133,7 @@ function checkGit() {
   const name = run('git', ['config', 'user.name']);
   const email = run('git', ['config', 'user.email']);
   if (!name || !email) {
-    return result('warn', 'git author name or email is not set', 'Use the maintainer\'s identity: `git log -1 --format=\'%an <%ae>\'`.');
+    return result('warn', 'git author name or email is not set', 'Use the maintainer\'s identity: `git log --format=\'%an <%ae>\' | grep -v \'\\[bot\\]\' | head -1`.');
   }
   if (/example\.(invalid|com)$/i.test(email)) return result('warn', `git email looks like a placeholder (${email})`, 'Use the maintainer\'s real address.');
   return result('ok', `git identity ${name} <${email}>`);
