@@ -17,6 +17,13 @@
   </header>
 
   <main>
+    <section aria-labelledby="rec-h">
+      <h2 id="rec-h">Recover</h2>
+      <ul id="recover-list" class="recover-list"></ul>
+      <button id="recover-more" class="link" type="button" hidden></button>
+      <p id="recover-empty" class="note" hidden></p>
+    </section>
+
     <section aria-labelledby="src-h">
       <h2 id="src-h">Get a session</h2>
       <div class="source-grid">
@@ -40,7 +47,7 @@
         </div>
       </div>
 
-      <details class="help">
+      <details id="help" class="help">
         <summary>Where is Firefox's own session file?</summary>
         <p>In Firefox open <code>about:support</code>, click <em>Open Folder</em> next to <em>Profile Folder</em>, then open the <code>sessionstore-backups</code> folder. <code>recovery.jsonlz4</code> is the live session, <code>previous.jsonlz4</code> is the session from before the last restart, and <code>recovery.baklz4</code> is the previous backup. Copy the file somewhere safe first, then drop the copy here.</p>
       </details>

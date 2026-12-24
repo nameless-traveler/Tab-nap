@@ -133,7 +133,10 @@ Requires desktop Firefox 142 or newer. Firefox only runs unsigned extensions tem
 
 ## Using it
 
-1. Click the toolbar button. The manager opens in a tab.
+1. Click the toolbar button. The manager opens in a tab, on **Recover**.
+
+**Lost a window?** Recover lists what is not open now, newest first: closed windows, recently closed tabs, and snapshot windows with at least half their tabs gone. It draws on Firefox's recently closed list and Tab Nap's own snapshots, and shows each entry's time, counts and first tabs. **Restore** brings it back in new windows, with one tab loading in each. Older versions of a window are left off; they are still under *Saved snapshots*. Recover cannot read Firefox's session files, so for anything it does not list, carry on with a file:
+
 2. Drop a session file anywhere on the page, or press **Read current session**. See [Getting a session file](#getting-a-session-file) if you do not have one yet.
 3. Tick the windows you want. Open a window's **Show tabs** list to untick individual tabs. The amber tick in its strip, and amber dot in its list, is the tab that will load; click a tab's title to pick a different one.
    - **Search** finds tabs by title or address across every window (all words must match). Windows with no match are hidden. **Select matching** and **Unselect matching** then act on exactly the tabs you see.
@@ -158,6 +161,7 @@ Firefox's session files use Mozilla's `mozLz40` container (an LZ4 block with a s
 - **`about:` pages, `file:` pages and similar are skipped** (e.g. `about:support`). Firefox does not let extensions open them. They are listed after the restore so you can open them by hand. `about:reader` tabs are converted back to the original article address.
 - **Firefox only remembers a few closed windows** (5 by default; raise `browser.sessionstore.max_windows_undo` in `about:config`), and by default forgets them on restart. For older windows, use a saved snapshot or the session file.
 - **Very large windows take a while.** Firefox adds tabs more slowly as a window fills: on a modest test machine 1,000 tabs in one window took from half a minute to a minute and 3,000 nearly five minutes, while 10,000 spread over 20 windows took just over two. The manager says so beforehand, and you can stop and finish later. See [the measurements](docs/LARGE-SESSIONS.md).
+- **A closed window can come back unpinned.** Firefox does not say which tabs of a closed window were pinned or which was active. *Recover* takes both from a snapshot of the same tabs; without one, the tabs return unpinned and the first one loads. *Read current session* and Tab Nap's copies of closed windows have the same gap.
 - **Tab groups, window size and position** are not restored.
 - The Session History Scrounger HTML has no "active tab" information, so *The one that was active* loads the first tab for those files.
 

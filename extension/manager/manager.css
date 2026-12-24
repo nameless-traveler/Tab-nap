@@ -142,6 +142,23 @@ button { font: inherit; color: inherit; }
 .drop:focus-within,
 body.dragging .drop { border-color: var(--lamp); background: var(--lamp-soft); }
 
+.recover-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .6rem; }
+.recover-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  padding: .8rem 1.1rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--paper);
+}
+.recover-item > div { min-width: 0; }
+.recover-item h3 { margin: 0; font-size: 1rem; }
+.recover-meta { margin: .1rem 0 .3rem; color: var(--slate); font-size: .9rem; }
+.recover-tabs { margin: 0; padding-left: 1.1rem; font-size: .9rem; }
+.recover-tabs li { overflow-wrap: anywhere; }
+
 .live {
   display: flex;
   flex-direction: column;

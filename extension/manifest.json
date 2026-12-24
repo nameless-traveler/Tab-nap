@@ -31,6 +31,7 @@
   "background": {
     "scripts": [
       "lib/lsr.js",
+      "lib/recover.js",
       "background.js"
     ]
   },

@@ -446,12 +446,84 @@
     }
   }
 
+  /* ------------------------------- recover ---------------------------- */
+
+  var RECOVER_SHOWN = 5; // entries listed before "Show more"
+  var PREVIEW = 3; // tab titles shown for each entry
+  var recoverAsked = 0;
+  var recoverAll = false;
+
+  var KINDS = {
+    closed: { title: 'Closed window', when: 'Closed' },
+    snapshot: { title: 'Snapshot', when: 'Saved' },
+    tabs: { title: 'Recently closed tabs', when: 'Last closed' }
+  };
+
+  async function refreshRecover() {
+    var asked = ++recoverAsked;
+    var res;
+    try { res = await send({ type: 'lsr-recover' }); } catch (e) { return; }
+    if (asked !== recoverAsked || !res || !res.entries) return; // a newer question is on its way
+    var entries = res.entries;
+    var shown = recoverAll ? entries : entries.slice(0, RECOVER_SHOWN);
+    var list = $('#recover-list');
+    list.replaceChildren.apply(list, shown.map(renderRecoverItem));
+    $('#recover-more').hidden = shown.length === entries.length;
+    $('#recover-more').textContent = 'Show ' + (entries.length - shown.length).toLocaleString() + ' more';
+    var empty = $('#recover-empty');
+    var wasEmpty = !empty.hidden;
+    empty.hidden = entries.length > 0;
+    empty.textContent = 'Nothing to recover: whatever Firefox and Tab Nap remember is open now, or nothing has been closed yet.' +
+      (res.snapshotsOn ? '' : ' Snapshots are turned off, so Tab Nap is not keeping new ones.') +
+      ' If you have a session file from Firefox, drop it anywhere on this page. The instructions below say where to find one.';
+    if (!entries.length && !wasEmpty) $('#help').open = true;
+  }
+
+  function renderRecoverItem(entry) {
+    var kind = KINDS[entry.kind];
+    var all = entry.windows.reduce(function (list, w) { return list.concat(w.tabs); }, []);
+    var counts = plural(entry.windows.length, 'window') + ', ' + plural(entry.tabCount, 'tab') + ' not open now';
+    var preview = h('ul', { class: 'recover-tabs' });
+    all.slice(0, PREVIEW).forEach(function (t) { preview.appendChild(h('li', { text: t.title || t.url, title: t.url })); });
+    if (all.length > PREVIEW) preview.appendChild(h('li', { text: 'and ' + (all.length - PREVIEW).toLocaleString() + ' more' }));
+    var button = h('button', {
+      class: 'btn', type: 'button', text: 'Restore',
+      'aria-label': 'Restore ' + kind.title.toLowerCase() + ', ' + kind.when.toLowerCase() + ' ' + fmtAgo(entry.time) + ', ' + counts
+    });
+    button.disabled = running;
+    button.addEventListener('click', function () { recoverEntry(entry); });
+    return h('li', { class: 'recover-item' },
+      h('div', {},
+        h('h3', { text: kind.title }),
+        h('p', { class: 'recover-meta', text: kind.when + ' ' + fmtAgo(entry.time) + ' (' + fmtDate(entry.time) + ') · ' + counts }),
+        preview),
+      button);
+  }
+
+  /** Restore one entry: a new window each, one tab loading, nothing that is already open. */
+  async function recoverEntry(entry) {
+    var win = await browser.windows.getCurrent();
+    var groups = entry.windows.map(function (w, i) {
+      return {
+        label: KINDS[entry.kind].title + (entry.windows.length > 1 ? ', window ' + (i + 1) : ''),
+        loadIndex: Math.max(w.tabs.findIndex(function (t) { return t.active; }), 0),
+        tabs: w.tabs
+      };
+    });
+    await requestRun(groups.length, {
+      type: 'lsr-restore',
+      groups: groups,
+      options: { target: 'window', windowId: win.id, loadMode: 'active', skipOpen: true }
+    });
+  }
+
   /* ------------------------------ snapshots --------------------------- */
 
   function send(msg) { return browser.runtime.sendMessage(msg); }
 
   async function refreshSnaps() {
     var res;
+    refreshRecover(); // whatever changed the snapshots changes what can be recovered
     try { res = await send({ type: 'lsr-snap-list' }); } catch (e) { return; }
     if (!res || !res.settings) return;
     $('#snap-on').checked = !!res.settings.snapshots;
@@ -626,7 +698,25 @@
     running = on;
     $('#idle-row').hidden = on;
     $('#busy-row').hidden = !on;
+    // A restore started from Recover needs the bar only while it runs.
+    if (!on && $('#picker').hidden) $('#bar').hidden = true;
+    Array.from($('#recover-list').querySelectorAll('button')).forEach(function (b) { b.disabled = on; });
     updateSummary();
+  }
+
+  /** Ask the background page to restore or resume, and show its progress. */
+  async function requestRun(windows, message) {
+    $('#result').hidden = true;
+    $('#bar').hidden = false; // the Stop button lives there
+    setRunning(true);
+    renderProgress({ total: 0, done: 0, windowsDone: 0, windowsTotal: windows, running: true });
+    try {
+      var res = await browser.runtime.sendMessage(message);
+      if (!res || !res.ok) throw new Error((res && res.error) || 'The background page did not answer.');
+    } catch (e) {
+      setRunning(false);
+      setStatus(e.message || String(e), 'error');
+    }
   }
 
   async function startRestore() {
@@ -640,37 +730,18 @@
         tabs: s.tabs.map(function (t) { return { url: t.url, title: t.title, pinned: t.pinned, active: t.active, containerId: t.containerId }; })
       };
     });
-    $('#result').hidden = true;
-    setRunning(true);
-    renderProgress({ total: 0, done: 0, windowsDone: 0, windowsTotal: sel.length, running: true });
-    try {
-      var res = await browser.runtime.sendMessage({
-        type: 'lsr-restore',
-        groups: payload,
-        options: { target: target(), windowId: win.id, loadMode: loadMode(), skipOpen: $('#skip-open').checked,
-          containers: $('#use-containers').checked && !$('#containers-wrap').hidden }
-      });
-      if (!res || !res.ok) throw new Error((res && res.error) || 'The background page did not answer.');
-    } catch (e) {
-      setRunning(false);
-      setStatus(e.message || String(e), 'error');
-    }
+    await requestRun(sel.length, {
+      type: 'lsr-restore',
+      groups: payload,
+      options: { target: target(), windowId: win.id, loadMode: loadMode(), skipOpen: $('#skip-open').checked,
+        containers: $('#use-containers').checked && !$('#containers-wrap').hidden }
+    });
   }
 
   /** Finish a stopped restore: the background page still holds what it had not opened. */
   async function resumeRestore() {
-    $('#result').hidden = true;
-    $('#bar').hidden = false; // the Stop button lives there
-    setRunning(true);
-    renderProgress({ total: 0, done: 0, windowsDone: 0, windowsTotal: 1, running: true });
-    try {
-      var win = await browser.windows.getCurrent();
-      var res = await browser.runtime.sendMessage({ type: 'lsr-resume', windowId: win.id });
-      if (!res || !res.ok) throw new Error((res && res.error) || 'The background page did not answer.');
-    } catch (e) {
-      setRunning(false);
-      setStatus(e.message || String(e), 'error');
-    }
+    var win = await browser.windows.getCurrent();
+    await requestRun(1, { type: 'lsr-resume', windowId: win.id });
   }
 
   function renderProgress(s) {
@@ -683,6 +754,7 @@
     if (s.finished) {
       setRunning(false);
       showResult(s);
+      refreshRecover(); // what was brought back is open now
     } else if (s.running && !running) {
       setRunning(true);
     }
@@ -854,6 +926,12 @@
     browser.runtime.onMessage.addListener(function (msg) {
       if (msg && msg.type === 'lsr-progress') renderProgress(msg.state);
     });
+
+    $('#recover-more').addEventListener('click', function () { recoverAll = true; refreshRecover(); });
+    // The toolbar button brings an open manager back, so look again whenever it comes into view.
+    document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') refreshRecover(); });
+    window.addEventListener('focus', refreshRecover);
+    if (browser.sessions && browser.sessions.onChanged) browser.sessions.onChanged.addListener(refreshRecover);
 
     // If the page was reopened, pick up a running restore, or a stopped one that can be finished.
     browser.runtime.sendMessage({ type: 'lsr-status' }).then(function (s) {
