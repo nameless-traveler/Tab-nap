@@ -9,6 +9,7 @@
   var MAX_TICKS = 48; // ticks drawn in a window's tab strip
   var MAX_ROWS = 1500; // rows listed when a window's tabs are expanded
   var LARGE_WINDOW = 1000; // tabs in one window from which a restore is slow enough to say so
+  var MAX_LISTED = 100; // skipped addresses shown under one reason
   var CONTAINER_PERMS = { permissions: ['cookies'] };
 
   var groups = [];
@@ -687,6 +688,23 @@
     }
   }
 
+  /** One reason in the result, with the addresses it applies to. */
+  function skippedUnder(byReason, reason) {
+    var urls = byReason[reason];
+    var list = h('ul', {});
+    urls.slice(0, MAX_LISTED).forEach(function (u) {
+      u = u || '(no address)';
+      // A data: address can run to megabytes; the box below has it in full.
+      list.appendChild(h('li', { text: u.length > 120 ? u.slice(0, 119) + '…' : u }));
+    });
+    if (urls.length > MAX_LISTED) {
+      list.appendChild(h('li', { text: 'and ' + (urls.length - MAX_LISTED).toLocaleString() + ' more, all in the box below' }));
+    }
+    var item = h('li', { text: urls.length.toLocaleString() + ' × ' + reason });
+    item.appendChild(list);
+    return item;
+  }
+
   function showResult(s) {
     $('#result').hidden = false;
     $('#result-title').textContent = s.cancelled ? 'Restore stopped' : 'Restore finished';
@@ -719,12 +737,10 @@
     $('#skipped-box').open = !opened && skipped.length > 0; // nothing opened: show why straight away
     if (skipped.length) {
       $('#skipped-sum').textContent = plural(skipped.length, 'tab') + ' skipped';
-      var counts = {};
-      skipped.forEach(function (k) { counts[k.reason] = (counts[k.reason] || 0) + 1; });
+      var byReason = {};
+      skipped.forEach(function (k) { (byReason[k.reason] = byReason[k.reason] || []).push(k.url); });
       var reasons = $('#skipped-reasons');
-      reasons.replaceChildren.apply(reasons, Object.keys(counts).map(function (r) {
-        return h('li', { text: counts[r].toLocaleString() + ' × ' + r });
-      }));
+      reasons.replaceChildren.apply(reasons, Object.keys(byReason).map(skippedUnder.bind(null, byReason)));
       $('#skipped-text').value = skipped.map(function (k) { return k.url; }).join('\n');
     }
     $('#result').scrollIntoView({ block: 'nearest' });

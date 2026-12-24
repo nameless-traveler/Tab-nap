@@ -357,6 +357,8 @@ details.tabs summary { cursor: pointer; color: var(--slate); font-size: .85rem; 
   resize: vertical;
 }
 #skipped-box summary { cursor: pointer; margin-top: .4rem; }
+#skipped-reasons { max-height: 16rem; overflow: auto; }
+#skipped-reasons ul { overflow-wrap: anywhere; color: var(--slate); }
 
 /* ---------- sticky action bar ---------- */
 .bar {

@@ -25,7 +25,7 @@ The plan and the reasoning are in [ROADMAP.md](ROADMAP.md). This file is the wor
 | T-20 | Large sessions: 1,000, 3,000 and 10,000 tabs | P1 | M | M3 | none | [x] done |
 | T-21 | Survive a restart, a crash and an upgrade | P1 | M | M3 | T-06 | [x] done |
 | T-22 | Interrupted restores | P1 | M | M3 | T-13 | [x] done |
-| T-23 | Invalid and inaccessible addresses in a real Firefox | P2 | S | M3 | none | [ ] |
+| T-23 | Invalid and inaccessible addresses in a real Firefox | P2 | S | M3 | none | [x] done |
 | T-24 | Automate the Firefox-behaviour measurements | P2 | M | M3 | none | [ ] |
 | T-25 | Memory and speed benchmark tool | P3 | M | M3 | T-24 | [ ] |
 | T-26 | Decide the minimum Firefox version | P2 | S | M3 | none | [ ] |
