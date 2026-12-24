@@ -93,7 +93,7 @@ Messages between the manager and the background page: `lsr-restore`, `lsr-resume
 
 Do not decide these. Ask, and record the answer in `docs/TASKS.md`.
 
-- The copyright holder's name in `LICENSE` and the final add-on id (T-02)
+- The final add-on id (T-02). The copyright holder in `LICENSE` is settled: `nameless-traveler`.
 - Whether snapshots stay on by default (T-04)
 - The minimum Firefox version (T-26)
 - Anything that needs credentials, such as signing on addons.mozilla.org. Never ask for a token in chat.

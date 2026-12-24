@@ -47,6 +47,8 @@ Done. The README intro and comparison table, the manager's notes and `docs/FIREF
 - `browser_specific_settings.gecko.id` is final and documented in the README.
 - The changelog says that changing the id means Firefox treats the add-on as a new one, so anything stored under the old id (snapshots) is not carried over. Do this before real users have snapshots.
 
+**So far:** `LICENSE` names `nameless-traveler` (the maintainer's choice). The id is still to be decided.
+
 ### T-03 Signed build
 **Why:** an unsigned build is a temporary add-on removed at every restart, so the safety net would not run the next day.
 **Done when:**
