@@ -13,6 +13,8 @@
 'use strict';
 
 const MANAGER_PATH = 'manager/manager.html';
+// lib/recover.js is loaded before this file by the manifest; the unit tests load this file in Node.
+const recovery = typeof Recover === 'object' ? Recover : require('./lib/recover.js');
 
 function freshState() {
   return {
@@ -115,6 +117,16 @@ async function createWindow(url, cookieStoreId) {
     state.containerFallback++;
     return win;
   }
+}
+
+/** The addresses open in Firefox now, the extension's own pages aside. */
+async function openAddresses() {
+  const own = browser.runtime.getURL('');
+  const urls = new Set();
+  (await browser.tabs.query({})).forEach(function (t) {
+    if (t.url && t.url.indexOf(own) !== 0) urls.add(t.url);
+  });
+  return urls;
 }
 
 async function tabIdsIn(windowId) {
@@ -312,10 +324,7 @@ async function runRestore(groups, options) {
   if (options && options.skipOpen) {
     openUrls = new Set();
     try {
-      const own = browser.runtime.getURL('');
-      (await browser.tabs.query({})).forEach(function (t) {
-        if (t.url && t.url.indexOf(own) !== 0) openUrls.add(t.url);
-      });
+      openUrls = await openAddresses();
     } catch (e) {
       /* without the list we simply skip nothing */
     }
@@ -553,25 +562,34 @@ async function saveOpenWindows() {
   });
 }
 
-/** Copy the windows Firefox lists as recently closed into our own archive. */
-async function archiveClosedWindows() {
-  if (!settings.snapshots || settingsUnreadable) return;
+/** What Firefox lists as recently closed, cut down to the tabs an extension can open. */
+async function recentlyClosed() {
+  const windows = [];
+  const tabs = [];
   let closed = [];
   try {
     closed = await browser.sessions.getRecentlyClosed({ maxResults: 25 });
   } catch (e) {
-    return;
+    return { windows: windows, tabs: tabs };
   }
-  const items = [];
+  function usable(t) {
+    const p = t.url ? LSR.prepareUrl(t.url) : { ok: false };
+    return p.ok ? snapTab(t, p.url) : null;
+  }
   closed.forEach(function (s) {
+    const time = LSR.toMillis(s.lastModified) || Date.now();
+    if (s.tab && usable(s.tab)) tabs.push({ time: time, tab: usable(s.tab) });
     if (!s.window || !Array.isArray(s.window.tabs)) return;
-    const tabs = [];
-    s.window.tabs.forEach(function (t) {
-      const p = t.url ? LSR.prepareUrl(t.url) : { ok: false };
-      if (p.ok) tabs.push(snapTab(t, p.url));
-    });
-    if (tabs.length) items.push({ time: LSR.toMillis(s.lastModified) || Date.now(), tabs: tabs });
+    const list = s.window.tabs.map(usable).filter(Boolean);
+    if (list.length) windows.push({ time: time, tabs: list });
   });
+  return { windows: windows, tabs: tabs };
+}
+
+/** Copy the windows Firefox lists as recently closed into our own archive. */
+async function archiveClosedWindows() {
+  if (!settings.snapshots || settingsUnreadable) return;
+  const items = (await recentlyClosed()).windows;
   if (!items.length) return;
   try {
     await archiveItems(items);
@@ -621,6 +639,16 @@ async function handleSnapshotMessage(msg) {
         unreadable: store.unreadable.length,
         paused: pausedFor(store),
         health: await describeHealth(store, true)
+      };
+    }
+    case 'lsr-recover': {
+      const store = await loadSnaps();
+      const closed = await recentlyClosed();
+      return {
+        entries: recovery.recoverable({
+          open: await openAddresses(), closedWindows: closed.windows, closedTabs: closed.tabs, snapshots: store.items
+        }),
+        snapshotsOn: !!settings.snapshots
       };
     }
     case 'lsr-snap-get': {
@@ -701,7 +729,7 @@ browser.runtime.onMessage.addListener(function (msg) {
     case 'lsr-status':
       return Promise.resolve(snapshot(true));
     default:
-      if (msg.type.indexOf('lsr-snap-') === 0 || msg.type === 'lsr-settings-set') {
+      if (msg.type.indexOf('lsr-snap-') === 0 || msg.type === 'lsr-settings-set' || msg.type === 'lsr-recover') {
         return handleSnapshotMessage(msg);
       }
       return undefined;
