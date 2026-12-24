@@ -37,6 +37,14 @@
   },
   "browser_action": {
     "default_icon": "icons/icon.svg",
-    "default_title": "Tab Nap"
+    "default_title": "Tab Nap",
+    "default_area": "navbar"
+  },
+  "commands": {
+    "_execute_browser_action": {
+      "suggested_key": {
+        "default": "Alt+Shift+N"
+      }
+    }
   }
 }

@@ -48,7 +48,7 @@ You never have to convert anything yourself: the extension reads Firefox's own f
 
 Use the extension itself. This is the easiest route and gives you the cleanest file.
 
-1. Click the toolbar button to open the manager. If you cannot see it, open the puzzle-piece **Extensions** menu in the toolbar and pin *Tab Nap*.
+1. Click the toolbar button, or press **Alt+Shift+N**, to open the manager. If you cannot see the button, open the puzzle-piece **Extensions** menu in the toolbar and pin *Tab Nap*.
 2. To save everything at once, press **JSON** or **HTML** next to *Back up everything to a file*. Firefox downloads `firefox-session-YYYY-MM-DD_HHMM.json` (or `.html`) to your Downloads folder.
 3. To save only some windows, press **Read current session**, tick the windows you want, then press **JSON** or **HTML** next to *Save the selected windows to a file*.
 
@@ -133,11 +133,11 @@ Requires desktop Firefox 142 or newer. Firefox only runs unsigned extensions tem
 
 ## Using it
 
-1. Click the toolbar button. The manager opens in a tab, on **Recover**.
+1. Click the toolbar button or press **Alt+Shift+N** (you can change the shortcut under *Manage Extension Shortcuts* in Firefox’s Add-ons page). The manager opens in a tab, on **Recover**.
 
 **Lost a window?** Recover lists what is not open now, newest first: closed windows, recently closed tabs, and snapshot windows with at least half their tabs gone. It draws on Firefox's recently closed list and Tab Nap's own snapshots, and shows each entry's time, counts and first tabs. **Restore** brings it back in new windows, with one tab loading in each. Older versions of a window are left off; they are still under *Saved snapshots*. Recover cannot read Firefox's session files, so for anything it does not list, carry on with a file:
 
-**After a restart that lost tabs**, the toolbar button gets a badge, and its tooltip says how many tabs your last session had. This happens when, 20 seconds after Tab Nap starts, fewer than a third of the last snapshot's tabs are open (for sessions of six tabs or more, with snapshots on). Clicking the button, or getting the tabs back, clears it. **Pin Tab Nap to the toolbar to see it:** Firefox puts new add-ons inside the Extensions menu, where the badge is hidden.
+**After a restart that lost tabs**, the toolbar button gets a badge, and its tooltip says how many tabs your last session had. This happens when, 20 seconds after Tab Nap starts, fewer than a third of the last snapshot's tabs are open (for sessions of six tabs or more, with snapshots on). Clicking the button, or getting the tabs back, clears it. New installs have the button on the toolbar. If yours is inside the Extensions menu, as it is for installs made before this version, **pin it** to see the badge.
 
 2. Drop a session file anywhere on the page, or press **Read current session**. See [Getting a session file](#getting-a-session-file) if you do not have one yet.
 3. Tick the windows you want. Open a window's **Show tabs** list to untick individual tabs. The amber tick in its strip, and amber dot in its list, is the tab that will load; click a tab's title to pick a different one.

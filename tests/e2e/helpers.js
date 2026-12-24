@@ -311,6 +311,6 @@ function page(driver) {
 module.exports = {
   startServer, writeSession, launch, killFirefox, chrome, INSPECT_TABS, openManager, openFreshManager, restartExtension,
   inExtension, seedStorage, readStorage, breakStorageWrites, fixStorageWrites, toolbarTooltip, toolbarBadge, clickToolbarButton,
-  holdTabCreation, tabCreationHeld, releaseTabCreation,
+  holdTabCreation, tabCreationHeld, releaseTabCreation, BUTTON_ID,
   waitFor, page, sleep
 };

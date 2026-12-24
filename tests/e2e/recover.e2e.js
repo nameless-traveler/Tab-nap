@@ -5,9 +5,7 @@
  */
 const { describe, it, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { startServer, launch, chrome, INSPECT_TABS, openManager, inExtension, page, waitFor, sleep } = require('./helpers.js');
-
-const BUTTON_ID = 'lazy-session-restore_example_com-browser-action';
+const { startServer, launch, chrome, INSPECT_TABS, openManager, inExtension, page, clickToolbarButton, waitFor, sleep } = require('./helpers.js');
 
 describe('the Recover view (T-10)', () => {
   let server, driver;
@@ -51,7 +49,7 @@ describe('the Recover view (T-10)', () => {
     assert.equal(wins[0].filter((t) => !t.pending).length, 1, 'one loading tab');
   }
 
-  it('drill: a closed window comes back in three clicks from the toolbar', async () => {
+  it('drill: a closed window comes back in two clicks from the toolbar', async () => {
     const urls = urlsFrom(100);
     const home = await driver.getWindowHandle();
     await openManager(driver);
@@ -64,12 +62,8 @@ describe('the Recover view (T-10)', () => {
     const handles = await driver.getAllWindowHandles();
 
     let clicks = 0;
-    // Click 1: the extensions menu, where Firefox puts a new add-on's button.
-    await chrome(driver, "document.getElementById('unified-extensions-button').click();");
-    clicks++;
-    await waitFor(() => chrome(driver, "return !!document.getElementById(arguments[0])?.querySelector('toolbarbutton');", BUTTON_ID), 'the menu to open');
-    // Click 2: Tab Nap.
-    await chrome(driver, "document.getElementById(arguments[0]).querySelector('toolbarbutton').click();", BUTTON_ID);
+    // Click 1: the toolbar button.
+    await clickToolbarButton(driver);
     clicks++;
     await waitFor(async () => (await driver.getAllWindowHandles()).length > handles.length, 'the manager to open');
     await driver.switchTo().window((await driver.getAllWindowHandles()).find((h) => !handles.includes(h)));
@@ -81,11 +75,11 @@ describe('the Recover view (T-10)', () => {
     assert.equal(await driver.executeScript(
       "return document.querySelector('#recover-list .recover-item').getBoundingClientRect().bottom <= innerHeight;"), true);
 
-    // Click 3: Restore.
+    // Click 2: Restore.
     await (await restoreButton()).click();
     clicks++;
     await assertBack(urls);
-    assert.equal(clicks, 3);
+    assert.equal(clicks, 2);
     await waitFor(async () => !(await cardTexts()).some((t) => t.includes('Served page 100')), 'the entry to go once it is open');
   });
 

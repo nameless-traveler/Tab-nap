@@ -140,6 +140,8 @@ Done. The README intro and comparison table, the manager's notes and `docs/FIREF
 - The first-run notice (T-04) ends with where to find the toolbar button and how to pin it.
 - The toolbar tooltip shows the last snapshot (from T-05).
 
+**So far:** Alt+Shift+N, and new installs put the button on the toolbar (`tests/e2e/discover.e2e.js`). The line in the first-run notice waits for T-04.
+
 ### T-13 Finish a stopped restore
 **Why:** pressing **Stop**, or a crash during a restore, leaves a window half done. Because duplicates are skipped, running the same restore again already continues where it stopped, but nothing says so.
 **Done when:**
