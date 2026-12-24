@@ -147,6 +147,11 @@ async function openManager(driver) {
     gBrowser.selectedTab = t;`, MANAGER_URL);
   const handle = await waitFor(async () => (await driver.getAllWindowHandles()).find((h) => !before.includes(h)), 'the manager tab to open');
   await driver.switchTo().window(handle);
+  // The tab exists before its page does. A script run during the load is lost with the document it
+  // ran in ("Document was unloaded", or no result at all), so wait for the page itself.
+  await waitFor(() => driver.executeScript(
+    "return location.href === arguments[0] && document.readyState === 'complete' && typeof browser === 'object';", MANAGER_URL),
+  'the manager page to load');
 }
 
 /**
@@ -311,6 +316,6 @@ function page(driver) {
 module.exports = {
   startServer, writeSession, launch, killFirefox, chrome, INSPECT_TABS, openManager, openFreshManager, restartExtension,
   inExtension, seedStorage, readStorage, breakStorageWrites, fixStorageWrites, toolbarTooltip, toolbarBadge, clickToolbarButton,
-  holdTabCreation, tabCreationHeld, releaseTabCreation,
+  holdTabCreation, tabCreationHeld, releaseTabCreation, BUTTON_ID,
   waitFor, page, sleep
 };
