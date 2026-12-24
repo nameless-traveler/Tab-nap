@@ -24,7 +24,10 @@ function withManifestPermissions(api) {
  * real extension. Some addresses are refused, like Firefox does for about: ...
  */
 function makeFirefox(opts = {}) {
-  const refuse = opts.refuse || ((url) => /^(about|file):/.test(url));
+  // As measured in a real Firefox (tests/e2e/addresses.e2e.js): some schemes are refused outright,
+  // and so is a web address it cannot parse.
+  const refuse = opts.refuse || ((url) => /^(about|file|data|javascript|chrome|resource|blob|wss?):/i.test(url) ||
+    (/^(https?|ftp):\/\//i.test(url) && !URL.canParse(url)));
   const containers = opts.containers || []; // cookieStoreIds that exist
   let nextWin = 100;
   let nextTab = 1;

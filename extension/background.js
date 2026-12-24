@@ -62,7 +62,10 @@ function reasonOf(err) {
 }
 
 function skipTab(tab, group, why) {
-  state.skipped.push({ url: tab.url, title: tab.title || '', group: group, reason: reasonOf(why) });
+  let reason = reasonOf(why);
+  // Firefox's words for a web address it cannot make sense of.
+  if (/^Illegal URL/.test(reason)) reason = 'not a valid address';
+  state.skipped.push({ url: tab.url, title: tab.title || '', group: group, reason: reason });
 }
 
 function tick() {

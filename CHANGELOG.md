@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Skipped tabs now show which reason applies to which address**, and the reasons are more accurate: a broken web address is called *not a valid address*, a host and port without `http://` is no longer mistaken for a scheme, and Tab Nap no longer says Firefox refuses an address when it is Tab Nap that does not restore it.
 - **Fixed: controls showed when they had nothing to do:** an idle progress bar with *Stop*, *Select matching* and *Unselect matching* without a search, and the container option and *Last used* filter for files that cannot use them.
 - **Fixed: pinned tabs could come back in the wrong order** when the tab chosen to load was a pinned one other than the first.
 - **Large sessions have been measured**, up to 10,000 tabs over 20 windows, with one tab loading in each. Firefox gets slower at adding tabs as a single window fills, so from 1,000 tabs in one window the manager now says before you start that it will take a while. See `docs/LARGE-SESSIONS.md`.

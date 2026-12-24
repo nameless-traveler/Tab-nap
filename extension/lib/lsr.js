@@ -781,7 +781,13 @@
    * Which addresses can an extension open?
    * ------------------------------------------------------------------ */
 
-  /** Firefox refuses about:, file:, data:, chrome: ... when an extension opens a tab. */
+  // Schemes a real Firefox refuses when an extension opens a tab (tests/e2e/addresses.e2e.js).
+  const REFUSED = /^(data|javascript|chrome|resource|blob|wss?)$/;
+
+  /**
+   * Can this address be restored? Returns { ok: true, url } or { ok: false, reason }. The reason is
+   * shown to the person, so it says that Firefox refuses an address only where Firefox does.
+   */
   function prepareUrl(raw) {
     let url = String(raw || '').trim();
     if (!url) return { ok: false, reason: 'empty address' };
@@ -797,12 +803,18 @@
       return { ok: false, reason: 'blank or new-tab page' };
     }
     if (/^(https?|ftp):\/\//i.test(url)) return { ok: true, url: url };
+    if (/^(https?|ftp):/i.test(url)) return { ok: false, reason: 'not a valid address' };
+    // "localhost:8080/x" and "example.com:80" are a host and a port, not a scheme.
+    if (/^(localhost|[a-z0-9-]+(\.[a-z0-9-]+)+):\d{1,5}([\/?#]|$)/i.test(url)) {
+      return { ok: false, reason: 'address has no scheme' };
+    }
     const scheme = /^([a-z][a-z0-9+.-]*):/i.exec(url);
     if (!scheme) return { ok: false, reason: 'address has no scheme' };
     const s = scheme[1].toLowerCase();
     if (s === 'about') return { ok: false, reason: 'Firefox does not let extensions open about: pages' };
     if (s === 'file') return { ok: false, reason: 'Firefox does not let extensions open file: pages' };
-    return { ok: false, reason: 'Firefox does not let extensions open ' + s + ': addresses' };
+    if (REFUSED.test(s)) return { ok: false, reason: 'Firefox does not let extensions open ' + s + ': addresses' };
+    return { ok: false, reason: 'Tab Nap does not restore ' + s + ': addresses' };
   }
 
   return {
