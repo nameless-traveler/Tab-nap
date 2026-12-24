@@ -765,9 +765,12 @@
   function tooltipText(info) {
     const n = function (count, word) { return count + ' ' + word + (count === 1 ? '' : 's'); };
     const lines = ['Tab Nap'];
+    // Tabs lost at the last start matter most; a snapshot problem is still named under them.
+    if (info.lost) lines.push('Your last session had ' + info.lost.toLocaleString('en-US') + ' tabs. Click to recover.');
     if (info.error) {
       lines.push('Snapshot problem: could not ' + (info.error.what === 'archive' ? 'archive a closed window' : 'save') + '. Open Tab Nap to retry.');
     }
+    if (info.lost) return lines.join('\n');
     lines.push(info.last
       ? 'Last snapshot: ' + formatWhen(info.last.time) + ' (' + n(info.last.windowCount, 'window') + ', ' + n(info.last.tabCount, 'tab') + ')'
       : 'No snapshot yet');

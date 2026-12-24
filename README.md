@@ -137,6 +137,8 @@ Requires desktop Firefox 142 or newer. Firefox only runs unsigned extensions tem
 
 **Lost a window?** Recover lists what is not open now, newest first: closed windows, recently closed tabs, and snapshot windows with at least half their tabs gone. It draws on Firefox's recently closed list and Tab Nap's own snapshots, and shows each entry's time, counts and first tabs. **Restore** brings it back in new windows, with one tab loading in each. Older versions of a window are left off; they are still under *Saved snapshots*. Recover cannot read Firefox's session files, so for anything it does not list, carry on with a file:
 
+**After a restart that lost tabs**, the toolbar button gets a badge, and its tooltip says how many tabs your last session had. This happens when, 20 seconds after Tab Nap starts, fewer than a third of the last snapshot's tabs are open (for sessions of six tabs or more, with snapshots on). Clicking the button, or getting the tabs back, clears it. **Pin Tab Nap to the toolbar to see it:** Firefox puts new add-ons inside the Extensions menu, where the badge is hidden.
+
 2. Drop a session file anywhere on the page, or press **Read current session**. See [Getting a session file](#getting-a-session-file) if you do not have one yet.
 3. Tick the windows you want. Open a window's **Show tabs** list to untick individual tabs. The amber tick in its strip, and amber dot in its list, is the tab that will load; click a tab's title to pick a different one.
    - **Search** finds tabs by title or address across every window (all words must match). Windows with no match are hidden. **Select matching** and **Unselect matching** then act on exactly the tabs you see.

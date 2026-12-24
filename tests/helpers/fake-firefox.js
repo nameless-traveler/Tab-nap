@@ -26,6 +26,9 @@ function withManifestPermissions(api) {
 function makeFirefox(opts = {}) {
   // As measured in a real Firefox (tests/e2e/addresses.e2e.js): some schemes are refused outright,
   // and so is a web address it cannot parse.
+  const clickListeners = []; // the toolbar button's
+  const createdListeners = []; // tabs.onCreated
+  let badge = '';
   const refuse = opts.refuse || ((url) => /^(about|file|data|javascript|chrome|resource|blob|wss?):/i.test(url) ||
     (/^(https?|ftp):\/\//i.test(url) && !URL.canParse(url)));
   const containers = opts.containers || []; // cookieStoreIds that exist
@@ -85,6 +88,7 @@ function makeFirefox(opts = {}) {
       onRemoved: { addListener: (f) => removedListeners.push(f) }
     },
     tabs: {
+      onCreated: { addListener: (f) => createdListeners.push(f) },
       create: async (p) => {
         if (refuse(p.url)) throw new Error('Illegal URL: ' + p.url);
         if (p.pinned && p.discarded) throw new Error('Pinned tabs cannot be created and discarded.'); // as in real Firefox
@@ -95,6 +99,7 @@ function makeFirefox(opts = {}) {
         const at = p.index == null ? w.tabs.length : p.index;
         const n = pinnedCount(w);
         w.tabs.splice(p.pinned ? Math.min(at, n) : Math.max(at, n), 0, t);
+        createdListeners.forEach((f) => f(t));
         return t;
       },
       query: async (q = {}) => {
@@ -152,7 +157,10 @@ function makeFirefox(opts = {}) {
       contains: async () => !!opts.granted
     },
     browserAction: {
-      onClicked: { addListener() {} },
+      onClicked: { addListener: (f) => clickListeners.push(f) },
+      setBadgeText: async ({ text }) => { badge = text; },
+      setBadgeBackgroundColor: async () => {},
+      getBadgeText: async () => badge,
       setTitle: async ({ title }) => { buttonTitle = title; },
       getTitle: async () => buttonTitle
     }
@@ -173,6 +181,8 @@ function makeFirefox(opts = {}) {
     }
   }));
   return {
+    /** The person clicks the toolbar button. */
+    clickButton: () => clickListeners.forEach((f) => f({})),
     wins, bg, page, store, writes, alarms,
     /** Make every later storage.local.set reject, like a full disk. */
     breakStorage: (message) => { storageFailure = new Error(message); },

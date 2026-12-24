@@ -18,7 +18,7 @@ The plan and the reasoning are in [ROADMAP.md](ROADMAP.md). This file is the wor
 | T-06 | Version the stored data, with a migration test | P0 | S | M1 | none | [x] done |
 | T-07 | Privacy controls: exclusions, export notice, delete wording | P1 | M | M1 | T-04 | [ ] |
 | T-10 | "Recover" view | P0 | L | M2 | T-05, T-06 | [x] done |
-| T-11 | Hint after a restart that lost tabs | P1 | M | M2 | T-05 | [ ] |
+| T-11 | Hint after a restart that lost tabs | P1 | M | M2 | T-05 | [x] done |
 | T-12 | Discoverability: shortcut, first-run steps, tooltip | P1 | S | M2 | T-04 | [ ] |
 | T-13 | Finish a stopped restore | P2 | S | M2 | none | [x] done |
 | T-14 | Show the time a restore took | P3 | XS | M2 | none | [ ] |

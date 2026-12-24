@@ -492,6 +492,7 @@ async function refreshTooltip() {
     const store = await loadSnaps();
     const info = await describeHealth(store, false);
     info.paused = !!pausedFor(store);
+    if (hintTabs) info.lost = hintTabs;
     await browser.browserAction.setTitle({ title: LSR.tooltipText(info) });
   } catch (e) {
     console.error(e);
@@ -685,13 +686,62 @@ async function handleSnapshotMessage(msg) {
         if (read.state === 'unreadable') return { ok: false, error: PAUSED.settings };
         await browser.storage.local.set({ [SETTINGS_KEY]: LSR.mergeSettings(read.stored, msg.settings) });
         await applySettings();
-        await refreshTooltip();
+        if (!settings.snapshots) await setHint(0);
+        else await refreshTooltip();
         return { ok: true, settings: settings };
       });
     default:
       return undefined;
   }
 }
+
+/* ------------------- hint after a lost session ------------------ */
+
+const HINT_DELAY_MS = 20000; // long enough for Firefox to have put a session back
+const HINT_RECHECK_MS = 1000;
+let lastSessionTabs = 0; // tabs in the newest snapshot when this background page started
+let hintTabs = 0; // that number while the toolbar button carries the hint
+let recheckTimer = null;
+
+/** A timer that does not by itself keep Node (the unit tests) running. */
+function later(fn, ms) {
+  const t = setTimeout(function () { fn().catch(function (e) { console.error(e); }); }, ms);
+  if (t && t.unref) t.unref();
+  return t;
+}
+
+/** Note the last session's size now, before this session's first snapshot becomes the newest. */
+async function rememberLastSession() {
+  const last = (await loadSnaps()).items.find(function (s) { return s.source === 'auto'; });
+  lastSessionTabs = last ? last.tabCount : 0;
+  if (recovery.looksLost(lastSessionTabs, 0)) later(checkForLostTabs, HINT_DELAY_MS);
+}
+
+async function tabsAreMissing() {
+  return recovery.looksLost(lastSessionTabs, countTabs(await collectOpenWindows()));
+}
+
+/** Put the hint on the toolbar button (the number of tabs), or take it away (0). */
+async function setHint(tabs) {
+  hintTabs = tabs;
+  if (tabs) await browser.browserAction.setBadgeBackgroundColor({ color: '#e3a000' });
+  await browser.browserAction.setBadgeText({ text: tabs ? '!' : '' });
+  await refreshTooltip();
+}
+
+async function checkForLostTabs() {
+  if (!settings.snapshots || settingsUnreadable || !(await tabsAreMissing())) return;
+  await setHint(lastSessionTabs);
+}
+
+// Tabs brought back by any route, Firefox's own "Restore previous session" included, end the hint.
+browser.tabs.onCreated.addListener(function () {
+  if (!hintTabs) return;
+  clearTimeout(recheckTimer);
+  recheckTimer = later(async function () {
+    if (hintTabs && !(await tabsAreMissing())) await setHint(0);
+  }, HINT_RECHECK_MS);
+});
 
 /* ---------------------------- wiring ---------------------------- */
 
@@ -708,6 +758,7 @@ async function openManager() {
 }
 
 browser.browserAction.onClicked.addListener(function () {
+  if (hintTabs) setHint(0).catch(function (e) { console.error(e); });
   openManager().catch(function (e) { console.error(e); });
 });
 
@@ -747,7 +798,7 @@ browser.windows.onRemoved.addListener(function () {
   }, archiveDelay);
 });
 
-const ready = applySettings().then(refreshTooltip).catch(function (e) { console.error(e); });
+const ready = applySettings().then(rememberLastSession).then(refreshTooltip).catch(function (e) { console.error(e); });
 
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
@@ -756,6 +807,7 @@ if (typeof module !== 'undefined' && module.exports) {
     getState: function () { return state; },
     ready: ready,
     takeSnapshot: takeSnapshot,
+    checkForLostTabs: checkForLostTabs,
     archiveClosedWindows: archiveClosedWindows,
     getSettings: function () { return settings; },
     setArchiveDelay: function (ms) { archiveDelay = ms; }
