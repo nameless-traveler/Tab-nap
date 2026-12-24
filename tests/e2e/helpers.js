@@ -213,6 +213,12 @@ async function toolbarTooltip(driver) {
   return chrome(driver, "const n = document.getElementById(arguments[0]); const b = n && n.querySelector('toolbarbutton.webextension-browser-action'); return b ? b.getAttribute('tooltiptext') : null;", BUTTON_ID);
 }
 
+/** The badge on the real toolbar button ('' when there is none). Call toolbarTooltip first. */
+const toolbarBadge = (driver) => chrome(driver,
+  "return document.getElementById(arguments[0]).querySelector('toolbarbutton.webextension-browser-action').getAttribute('badge') || '';", BUTTON_ID);
+const clickToolbarButton = (driver) => chrome(driver,
+  "document.getElementById(arguments[0]).querySelector('toolbarbutton.webextension-browser-action').click();", BUTTON_ID);
+
 const SUMMARY_READY = /^Saved snapshots \(/;
 
 /** A new manager tab, once the background page has answered (the summary then shows a count). */
@@ -304,7 +310,7 @@ function page(driver) {
 
 module.exports = {
   startServer, writeSession, launch, killFirefox, chrome, INSPECT_TABS, openManager, openFreshManager, restartExtension,
-  inExtension, seedStorage, readStorage, breakStorageWrites, fixStorageWrites, toolbarTooltip,
+  inExtension, seedStorage, readStorage, breakStorageWrites, fixStorageWrites, toolbarTooltip, toolbarBadge, clickToolbarButton,
   holdTabCreation, tabCreationHeld, releaseTabCreation,
   waitFor, page, sleep
 };

@@ -17,6 +17,15 @@
   // A window is taken to be an older version of one already offered when more than this share of
   // what it would bring back is in the newer entry.
   const SAME_SHARE = 0.5;
+  // After a start, the toolbar button gets a hint when fewer than this share of the last snapshot's
+  // tabs are open, and only for a session of at least this many tabs.
+  const HINT_SHARE = 1 / 3;
+  const HINT_MIN_TABS = 6;
+
+  /** Does a start with `open` tabs, after a session of `saved`, look like one that lost them? */
+  function looksLost(saved, open) {
+    return saved >= HINT_MIN_TABS && open < saved * HINT_SHARE;
+  }
 
   /** Windows with the same addresses have the same key. */
   function keyOf(tabs) {
@@ -108,5 +117,5 @@
     return out;
   }
 
-  return { recoverable: recoverable, LOST_SHARE: LOST_SHARE };
+  return { recoverable: recoverable, looksLost: looksLost, LOST_SHARE: LOST_SHARE, HINT_SHARE: HINT_SHARE, HINT_MIN_TABS: HINT_MIN_TABS };
 });

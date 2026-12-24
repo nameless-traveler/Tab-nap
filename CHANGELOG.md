@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **The toolbar button tells you when a restart lost tabs**, with a badge and a tooltip giving the size of your last session. It can only be seen with Tab Nap pinned to the toolbar.
 - **New: Recover.** The manager now opens on a list of what you have lost (closed windows, closed tabs and snapshots, with anything already open left out), newest first, each with one *Restore* button. A lost window is back in three clicks from the toolbar. The session-file and snapshot tools are below it.
 - **Skipped tabs now show which reason applies to which address**, and the reasons are more accurate: a broken web address is called *not a valid address*, a host and port without `http://` is no longer mistaken for a scheme, and Tab Nap no longer says Firefox refuses an address when it is Tab Nap that does not restore it.
 - **Fixed: controls showed when they had nothing to do:** an idle progress bar with *Stop*, *Select matching* and *Unselect matching* without a search, and the container option and *Last used* filter for files that cannot use them.
