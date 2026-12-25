@@ -13,13 +13,13 @@ The plan and the reasoning are in [ROADMAP.md](ROADMAP.md). This file is the wor
 | T-01 | Correct claims about Firefox's built-in restore | P0 | S | M1 | none | [x] done |
 | T-02 | Own name in the license, final add-on id | P0 | XS | M1 | none | [ ] |
 | T-03 | Signed build | P0 | S | M1 | T-02 | [ ] |
-| T-04 | First-run disclosure for snapshots | P0 | S | M1 | none | [ ] |
+| T-04 | First-run disclosure for snapshots | P0 | S | M1 | none | [x] done |
 | T-05 | Snapshot health and visibility | P0 | M | M1 | none | [x] done |
 | T-06 | Version the stored data, with a migration test | P0 | S | M1 | none | [x] done |
 | T-07 | Privacy controls: exclusions, export notice, delete wording | P1 | M | M1 | T-04 | [ ] |
 | T-10 | "Recover" view | P0 | L | M2 | T-05, T-06 | [x] done |
 | T-11 | Hint after a restart that lost tabs | P1 | M | M2 | T-05 | [x] done |
-| T-12 | Discoverability: shortcut, first-run steps, tooltip | P1 | S | M2 | T-04 | [ ] |
+| T-12 | Discoverability: shortcut, first-run steps, tooltip | P1 | S | M2 | T-04 | [x] done |
 | T-13 | Finish a stopped restore | P2 | S | M2 | none | [x] done |
 | T-14 | Show the time a restore took | P3 | XS | M2 | none | [ ] |
 | T-20 | Large sessions: 1,000, 3,000 and 10,000 tabs | P1 | M | M3 | none | [x] done |
@@ -62,7 +62,7 @@ Done. The README intro and comparison table, the manager's notes and `docs/FIREF
 - The first time the manager opens, a short notice says what is saved, that it stays on this computer, that private windows are never saved, how long it is kept, and offers **Keep snapshots** and **Turn off** in one click.
 - The choice is remembered, and the notice does not return.
 - Unit and real-Firefox tests cover both choices, and that nothing is saved before the choice is made if the person turns it off.
-**Decide first:** keep snapshots on by default (recommended: the safety net only helps if it is already running) or ask first. Either is fine if the notice appears before the first snapshot matters.
+**Decided:** the maintainer keeps snapshots on by default, with this notice. On a new install *Turn off* also deletes what was saved before the choice; history from before the notice existed is kept.
 
 ### T-05 Snapshot health and visibility
 **Why:** a safety net is only trusted if you can see it working. Today a failed snapshot only writes to the console.
@@ -140,7 +140,7 @@ Done. The README intro and comparison table, the manager's notes and `docs/FIREF
 - The first-run notice (T-04) ends with where to find the toolbar button and how to pin it.
 - The toolbar tooltip shows the last snapshot (from T-05).
 
-**So far:** Alt+Shift+N, and new installs put the button on the toolbar (`tests/e2e/discover.e2e.js`). The line in the first-run notice waits for T-04.
+**Done.** Alt+Shift+N, the toolbar default for new installs (`tests/e2e/discover.e2e.js`), and the notice's last lines.
 
 ### T-13 Finish a stopped restore
 **Why:** pressing **Stop**, or a crash during a restore, leaves a window half done. Because duplicates are skipped, running the same restore again already continues where it stopped, but nothing says so.

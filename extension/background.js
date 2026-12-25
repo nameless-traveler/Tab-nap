@@ -378,6 +378,10 @@ const PAUSED = {
 };
 
 let settings = Object.assign({}, LSR.DEFAULT_SETTINGS);
+// Has the person been told that snapshots are saved (the first-run notice)? Kept as `notice` in the
+// stored settings: 'new' on a new install, 'answered' once they have chosen, absent for someone who
+// had Tab Nap before the notice existed. null here means there is nothing to ask.
+let pendingNotice = null;
 let settingsUnreadable = false; // stored settings are from a newer version (or damaged): automatic snapshots wait
 let chain = Promise.resolve(); // storage writes happen one at a time
 let archiveTimer = null;
@@ -413,11 +417,48 @@ function pausedFor(store) {
 }
 
 /** Reads the stored settings and schedules the timer. It never writes: unreadable settings are left exactly as they are. */
+/** On a new install, note that nothing here is older than the notice. */
+function markNewInstall() {
+  return locked(async function () {
+    const r = await browser.storage.local.get([SETTINGS_KEY, SNAP_KEY]);
+    if (r[SETTINGS_KEY] !== undefined || r[SNAP_KEY] !== undefined) return;
+    const first = LSR.mergeSettings({}, {});
+    first.notice = 'new';
+    await browser.storage.local.set({ [SETTINGS_KEY]: first });
+  });
+}
+
+/** The person's answer to the first-run notice. */
+function answerNotice(keep) {
+  return locked(async function () {
+    const r = await browser.storage.local.get(SETTINGS_KEY);
+    const read = LSR.readSettings(r[SETTINGS_KEY]);
+    if (read.state === 'unreadable') return { ok: false, error: PAUSED.settings };
+    const next = LSR.mergeSettings(read.stored, Object.assign({}, read.settings, keep ? {} : { snapshots: false }));
+    next.notice = 'answered';
+    await browser.storage.local.set({ [SETTINGS_KEY]: next });
+    await applySettings();
+    if (!keep) {
+      // Turned off on a new install: what was saved before they could say no goes too. History from
+      // before the notice existed is theirs, and stays.
+      if (read.stored.notice === 'new') {
+        const store = await loadSnaps();
+        if (store.recognised) await saveSnaps(store, []);
+      }
+      await setHint(0);
+    }
+    await refreshTooltip();
+    return { ok: true };
+  });
+}
+
 async function applySettings() {
   const r = await browser.storage.local.get(SETTINGS_KEY);
   const read = LSR.readSettings(r[SETTINGS_KEY]);
   settings = read.settings;
   settingsUnreadable = read.state === 'unreadable';
+  pendingNotice = !settingsUnreadable && settings.snapshots && read.stored.notice !== 'answered'
+    ? { fresh: read.stored.notice === 'new' } : null;
   await browser.alarms.clear(ALARM);
   if (settings.snapshots && !settingsUnreadable) {
     browser.alarms.create(ALARM, { delayInMinutes: 1, periodInMinutes: settings.intervalMin });
@@ -629,13 +670,17 @@ function describeSnap(s) {
 
 async function handleSnapshotMessage(msg) {
   switch (msg.type) {
+    case 'lsr-notice-answer':
+      return answerNotice(!!msg.keep);
     case 'lsr-snap-list': {
+      await ready; // the notice is known only once the settings have been read
       const store = await loadSnaps();
       // `unreadable` counts entries this version cannot read (they are kept untouched and not listed);
       // `paused` says why nothing is being saved, or is null; `health` is the last snapshot, whether the
       // open windows have changed since, the last failure and any warning (see describeHealth).
       return {
         settings: settings,
+        notice: pendingNotice,
         items: store.items.map(describeSnap),
         unreadable: store.unreadable.length,
         paused: pausedFor(store),
@@ -684,7 +729,10 @@ async function handleSnapshotMessage(msg) {
         const r = await browser.storage.local.get(SETTINGS_KEY);
         const read = LSR.readSettings(r[SETTINGS_KEY]);
         if (read.state === 'unreadable') return { ok: false, error: PAUSED.settings };
-        await browser.storage.local.set({ [SETTINGS_KEY]: LSR.mergeSettings(read.stored, msg.settings) });
+        const next = LSR.mergeSettings(read.stored, msg.settings);
+        // Switching snapshots on or off in the panel answers the first-run notice too.
+        if (next.snapshots !== read.settings.snapshots) next.notice = 'answered';
+        await browser.storage.local.set({ [SETTINGS_KEY]: next });
         await applySettings();
         if (!settings.snapshots) await setHint(0);
         else await refreshTooltip();
@@ -780,7 +828,7 @@ browser.runtime.onMessage.addListener(function (msg) {
     case 'lsr-status':
       return Promise.resolve(snapshot(true));
     default:
-      if (msg.type.indexOf('lsr-snap-') === 0 || msg.type === 'lsr-settings-set' || msg.type === 'lsr-recover') {
+      if (msg.type.indexOf('lsr-snap-') === 0 || msg.type === 'lsr-settings-set' || msg.type === 'lsr-recover' || msg.type === 'lsr-notice-answer') {
         return handleSnapshotMessage(msg);
       }
       return undefined;
@@ -798,7 +846,7 @@ browser.windows.onRemoved.addListener(function () {
   }, archiveDelay);
 });
 
-const ready = applySettings().then(rememberLastSession).then(refreshTooltip).catch(function (e) { console.error(e); });
+const ready = markNewInstall().catch(function (e) { console.error(e); }).then(applySettings).then(rememberLastSession).then(refreshTooltip).catch(function (e) { console.error(e); });
 
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {

@@ -302,7 +302,8 @@ describe('Tab Nap in a real Firefox', { timeout: 300000 }, () => {
       // an automatic snapshot cannot land in the middle of the tests that follow.
       const res = await inExtension(driver, 'return await browser.runtime.sendMessage(args[0]);', { type: 'lsr-settings-set', settings: { snapshots: false, intervalMin: 30 } });
       assert.equal(res.ok, true);
-      assert.deepEqual((await readStorage(driver, SETTINGS))[SETTINGS], { schema: 1, snapshots: false, intervalMin: 30 });
+      // Switching snapshots off in the panel also answers the first-run notice.
+      assert.deepEqual((await readStorage(driver, SETTINGS))[SETTINGS], { schema: 1, snapshots: false, intervalMin: 30, notice: 'answered' });
     });
 
     it('Delete all names how many unreadable entries it will erase, erases nothing on no, and everything on yes', async () => {

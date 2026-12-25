@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Tab Nap now says that it saves your tabs.** The first time the manager opens, a notice explains what is saved, where, and for how long, with *Keep snapshots* and *Turn off*. On a new install, *Turn off* also deletes what was saved before you chose. If you already used Tab Nap, your history stays. The notice ends with how to find the button again.
 - **Alt+Shift+N opens Tab Nap**, and new installs put its button on the toolbar instead of inside the Extensions menu. Existing installs keep the button where it is.
 - **The toolbar button tells you when a restart lost tabs**, with a badge and a tooltip giving the size of your last session. The badge shows only while the button is on the toolbar.
 - **New: Recover.** The manager now opens on a list of what you have lost (closed windows, closed tabs and snapshots, with anything already open left out), newest first, each with one *Restore* button. A lost window is back in two clicks from the toolbar. The session-file and snapshot tools are below it.
