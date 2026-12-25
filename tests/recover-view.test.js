@@ -21,7 +21,7 @@ const restored = (p) => [...p.ff.wins.values()].map((w) => w.tabs);
 
 test('a closed window is offered first thing, with its counts and first tabs, and one click restores it', async () => {
   const p = await manager([closedWindow(1, ['a', 'b', 'c', 'd', 'e'])]);
-  assert.equal(p.$('main h2').textContent, 'Recover');
+  assert.equal(p.$('#rec-h').textContent, 'Recover');
   assert.equal(cards(p).length, 1);
   assert.match(cards(p)[0].textContent, /Closed window.*1 window, 5 tabs not open now/s);
   assert.deepEqual([...cards(p)[0].querySelectorAll('li')].map((li) => li.textContent), ['a of 1', 'b of 1', 'c of 1', 'and 2 more']);

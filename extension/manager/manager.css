@@ -142,6 +142,10 @@ button { font: inherit; color: inherit; }
 .drop:focus-within,
 body.dragging .drop { border-color: var(--lamp); background: var(--lamp-soft); }
 
+.first-run { border: 1px solid var(--line); border-radius: 10px; background: var(--paper); padding: .2rem 1.1rem; }
+.first-run h2 { margin: .7rem 0 .2rem; }
+.first-run p { margin: .5rem 0; }
+
 .recover-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .6rem; }
 .recover-item {
   display: flex;

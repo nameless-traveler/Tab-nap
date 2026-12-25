@@ -446,6 +446,34 @@
     }
   }
 
+  /* ----------------------------- first run ---------------------------- */
+
+  function renderNotice(res) {
+    $('#first-run').hidden = !res.notice;
+    if (!res.notice) return;
+    $('#first-run-every').textContent = plural(res.settings.intervalMin, 'minute');
+    $('#first-run-saved').textContent = res.notice.fresh
+      ? 'Turn off also deletes anything saved so far.'
+      : 'If you turn it off, what is already saved stays. You can delete it under Saved snapshots.';
+  }
+
+  /** Show the shortcut as it is now: the person may have changed it. */
+  async function showShortcut() {
+    if (!browser.commands) return;
+    var found = (await browser.commands.getAll()).filter(function (c) { return c.name === '_execute_browser_action'; })[0];
+    if (found && found.shortcut) $('#first-run-key').textContent = found.shortcut;
+  }
+
+  async function answerNotice(keep) {
+    try {
+      var res = await send({ type: 'lsr-notice-answer', keep: keep });
+      if (!res || !res.ok) throw new Error((res && res.error) || 'The background page did not answer.');
+    } catch (e) {
+      setStatus(e.message || String(e), 'error');
+    }
+    refreshSnaps();
+  }
+
   /* ------------------------------- recover ---------------------------- */
 
   var RECOVER_SHOWN = 5; // entries listed before "Show more"
@@ -526,6 +554,7 @@
     refreshRecover(); // whatever changed the snapshots changes what can be recovered
     try { res = await send({ type: 'lsr-snap-list' }); } catch (e) { return; }
     if (!res || !res.settings) return;
+    renderNotice(res);
     $('#snap-on').checked = !!res.settings.snapshots;
     var sel = $('#snap-interval');
     var want = String(res.settings.intervalMin);
@@ -927,6 +956,9 @@
       if (msg && msg.type === 'lsr-progress') renderProgress(msg.state);
     });
 
+    $('#first-run-keep').addEventListener('click', function () { answerNotice(true); });
+    $('#first-run-off').addEventListener('click', function () { answerNotice(false); });
+    showShortcut().catch(function () { /* the text already names the default */ });
     $('#recover-more').addEventListener('click', function () { recoverAll = true; refreshRecover(); });
     // The toolbar button brings an open manager back, so look again whenever it comes into view.
     document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') refreshRecover(); });

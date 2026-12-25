@@ -93,7 +93,7 @@ test('fields this version does not know survive a rewrite, in snapshots and in s
   assert.deepEqual(stored(ff, SNAPS).find((s) => s.id === 'with-extras'), extra);
 
   await ask(ff, { type: 'lsr-settings-set', settings: { snapshots: false, intervalMin: 15 } });
-  assert.deepEqual(stored(ff, SETTINGS), { schema: 1, snapshots: false, intervalMin: 15, addedLater: { a: [1, 2] } });
+  assert.deepEqual(stored(ff, SETTINGS), { schema: 1, snapshots: false, intervalMin: 15, addedLater: { a: [1, 2] }, notice: 'answered' });
 });
 
 test('case 1: saving, pruning, archiving, the timer and settings never delete or rewrite what this version cannot read', async () => {
@@ -194,7 +194,7 @@ test('case 4a: a settings change touches only the settings, and keeps the fields
   const { ff } = await loadBackground({ storage: { [SNAPS]: data.lsr_snapshots, [SETTINGS]: settings } });
   const res = await ask(ff, { type: 'lsr-settings-set', settings: { snapshots: false, intervalMin: 60 } });
   assert.deepEqual(res, { ok: true, settings: { snapshots: false, intervalMin: 60 } });
-  assert.deepEqual(stored(ff, SETTINGS), { schema: 1, snapshots: false, intervalMin: 60, addedLater: { keep: 'me' } });
+  assert.deepEqual(stored(ff, SETTINGS), { schema: 1, snapshots: false, intervalMin: 60, addedLater: { keep: 'me' }, notice: 'answered' });
   assert.deepEqual(ff.writes, [SETTINGS], 'the snapshots were not written');
   assert.deepEqual(stored(ff, SNAPS), data.lsr_snapshots);
 });

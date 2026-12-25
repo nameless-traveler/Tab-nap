@@ -17,6 +17,20 @@
   </header>
 
   <main>
+    <section id="first-run" class="first-run" aria-labelledby="first-run-h" hidden>
+      <h2 id="first-run-h">Tab Nap saves your tabs for you</h2>
+      <p>So that a lost window can be brought back, it keeps the address and title of your open tabs, checked
+        every <span id="first-run-every">5 minutes</span>, and of windows you close. This stays on this computer
+        and is never sent anywhere. Private windows are never saved.</p>
+      <p>It keeps every snapshot from the last hour, then one an hour for a day and one a day for two weeks.
+        Closed windows are kept for up to 60 days, the last 40 at most.</p>
+      <p id="first-run-saved"></p>
+      <p><button id="first-run-keep" class="btn" type="button">Keep snapshots</button>
+        <button id="first-run-off" class="ghost" type="button">Turn off</button></p>
+      <p class="note">To find Tab Nap again, click its toolbar button or press <span id="first-run-key">Alt+Shift+N</span>.
+        If you cannot see the button, open the Extensions menu, click the gear beside Tab Nap and choose Pin to Toolbar.</p>
+    </section>
+
     <section aria-labelledby="rec-h">
       <h2 id="rec-h">Recover</h2>
       <ul id="recover-list" class="recover-list"></ul>
