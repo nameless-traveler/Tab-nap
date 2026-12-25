@@ -38,3 +38,10 @@ test('the README documents every permission the manifest declares', () => {
   const all = [...(manifest.permissions || []), ...(manifest.optional_permissions || [])];
   for (const perm of all) assert.ok(readme.includes('`' + perm + '`'), `README does not mention the "${perm}" permission`);
 });
+
+// Storage is keyed to the id, so changing it would orphan every user's snapshots.
+test('the add-on id is the final one, and the README gives it', () => {
+  const { id } = manifest.browser_specific_settings.gecko;
+  assert.equal(id, 'tab-nap@nameless-traveler');
+  assert.ok(readme.includes(`\`${id}\``), 'README documents the id');
+});

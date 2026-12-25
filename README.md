@@ -124,7 +124,7 @@ Requires desktop Firefox 142 or newer. Firefox only runs unsigned extensions tem
 3. Click the toolbar button to open the manager
 
 **Permanent**
-- **Sign it for free** on [addons.mozilla.org](https://addons.mozilla.org/developers/) as *"On your own"* (unlisted). Change the `id` in `extension/manifest.json` to one of your own first, then:
+- **Sign it for free** on [addons.mozilla.org](https://addons.mozilla.org/developers/) as *"On your own"* (unlisted). Unless you are Tab Nap’s maintainer, change the `id` in `extension/manifest.json` to one of your own first, then:
   ```bash
   npm install
   npx web-ext sign --source-dir extension --channel=unlisted \
@@ -228,7 +228,7 @@ What is planned and why is in [docs/ROADMAP.md](docs/ROADMAP.md), and the work l
 
 ## Publishing your own copy
 
-Before you publish or sign your own build, put your own name in `LICENSE` and change the `id` in `extension/manifest.json` to one that is yours. Firefox treats a different `id` as a different add-on, so snapshots saved under the old `id` are not carried over.
+Tab Nap’s add-on id is `tab-nap@nameless-traveler`. Before you publish or sign your own build, put your own name in `LICENSE` and change the `id` in `extension/manifest.json` to one that is yours. Firefox treats a different `id` as a different add-on, so snapshots saved under the old `id` are not carried over.
 
 ## License
 
