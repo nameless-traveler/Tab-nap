@@ -11,7 +11,7 @@ The plan and the reasoning are in [ROADMAP.md](ROADMAP.md). This file is the wor
 | ID | Task | Priority | Size | Milestone | Depends on | Status |
 |---|---|---|---|---|---|---|
 | T-01 | Correct claims about Firefox's built-in restore | P0 | S | M1 | none | [x] done |
-| T-02 | Own name in the license, final add-on id | P0 | XS | M1 | none | [ ] |
+| T-02 | Own name in the license, final add-on id | P0 | XS | M1 | none | [x] done |
 | T-03 | Signed build | P0 | S | M1 | T-02 | [ ] |
 | T-04 | First-run disclosure for snapshots | P0 | S | M1 | none | [x] done |
 | T-05 | Snapshot health and visibility | P0 | M | M1 | none | [x] done |
@@ -47,7 +47,7 @@ Done. The README intro and comparison table, the manager's notes and `docs/FIREF
 - `browser_specific_settings.gecko.id` is final and documented in the README.
 - The changelog says that changing the id means Firefox treats the add-on as a new one, so anything stored under the old id (snapshots) is not carried over. Do this before real users have snapshots.
 
-**So far:** `LICENSE` names `nameless-traveler` (the maintainer's choice). The id is still to be decided.
+**Done.** `LICENSE` names `nameless-traveler` and the id is `tab-nap@nameless-traveler`, both the maintainer's choice.
 
 ### T-03 Signed build
 **Why:** an unsigned build is a temporary add-on removed at every restart, so the safety net would not run the next day.

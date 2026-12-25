@@ -70,7 +70,7 @@ Messages between the manager and the background page: `lsr-restore`, `lsr-resume
 2. **A scripted edit that matches nothing is not an error.** A `str.replace` that found nothing left the manifest without three permissions. After any scripted change, check that it happened (`git diff`, `grep`, or an assertion).
 3. **Declare every permission you use, and document it.** `tests/manifest.test.js` fails if the code calls a gated API the manifest does not declare, if a permission is declared but unused, or if the README does not mention it. A new permission needs a stated reason.
 4. **Never put text from tabs or files into `innerHTML`.** Titles and addresses are untrusted. The code uses `textContent` everywhere; keep it that way.
-5. **Do not break stored data or file compatibility.** The add-on id (storage is keyed to it), the `lsr_*` storage keys, the `lazy-session-restore` format tag written into exports and the `lsr-*` message names are compatibility surface. Changing the id orphans every user's snapshots (T-02 decides the final one).
+5. **Do not break stored data or file compatibility.** The add-on id (storage is keyed to it), the `lsr_*` storage keys, the `lazy-session-restore` format tag written into exports and the `lsr-*` message names are compatibility surface. The id is final (`tab-nap@nameless-traveler`); changing it would orphan every user's snapshots.
 6. **No network requests, no analytics, no runtime dependencies.** The extension has none, and that is a promise made to users in the README.
 7. **Never commit a real session file or anything from one.** They contain cookies and browsing history. Fixtures are synthetic. Before you send a patch, search it for addresses and titles from any real file you were given.
 8. **Claim only what has been measured.** The README comparison with Firefox is backed by `docs/FIREFOX-BEHAVIOUR.md`. Do not say Firefox cannot restore tabs lazily (it can, for a closed window), and do not quote memory figures until T-25 has measured them properly.
@@ -94,7 +94,7 @@ Messages between the manager and the background page: `lsr-restore`, `lsr-resume
 
 Do not decide these. Ask, and record the answer in `docs/TASKS.md`.
 
-- The final add-on id (T-02). Settled already: the copyright holder in `LICENSE` is `nameless-traveler`, and snapshots stay on by default, with a first-run notice (T-04).
+- Settled already: the add-on id is `tab-nap@nameless-traveler`, the copyright holder in `LICENSE` is `nameless-traveler`, and snapshots stay on by default, with a first-run notice (T-04).
 - The minimum Firefox version (T-26)
 - Anything that needs credentials, such as signing on addons.mozilla.org. Never ask for a token in chat.
 

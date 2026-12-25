@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **The add-on id is now `tab-nap@nameless-traveler`.** Firefox treats this as a different add-on from earlier builds: **snapshots saved under the old id are not carried over**. To keep one, before changing over, open it in the old build under *Saved snapshots*, tick its windows and save them with *JSON*. Then remove the old build, so that the two do not run side by side. Exported files from earlier builds still load.
 - **Tab Nap now says that it saves your tabs.** The first time the manager opens, a notice explains what is saved, where, and for how long, with *Keep snapshots* and *Turn off*. On a new install, *Turn off* also deletes what was saved before you chose. If you already used Tab Nap, your history stays. The notice ends with how to find the button again.
 - **Alt+Shift+N opens Tab Nap**, and new installs put its button on the toolbar instead of inside the Extensions menu. Existing installs keep the button where it is.
 - **The toolbar button tells you when a restart lost tabs**, with a badge and a tooltip giving the size of your last session. The badge shows only while the button is on the toolbar.
