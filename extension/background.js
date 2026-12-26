@@ -382,6 +382,12 @@ let settings = Object.assign({}, LSR.DEFAULT_SETTINGS);
 // stored settings: 'new' on a new install, 'answered' once they have chosen, absent for someone who
 // had Tab Nap before the notice existed. null here means there is nothing to ask.
 let pendingNotice = null;
+// Spans of time whose closed windows are never archived, kept as `skip` in the stored settings:
+// [{ from, to, why }], `to` null while it lasts. A pause, snapshots being off, and windows the
+// person deleted. Without them the next archive pass would copy those windows from Firefox again.
+let skips = [];
+const SKIP_KEEP_MS = 60 * 24 * 3600000; // no archived window is kept longer than this
+const SKIP_MAX = 200;
 let settingsUnreadable = false; // stored settings are from a newer version (or damaged): automatic snapshots wait
 let chain = Promise.resolve(); // storage writes happen one at a time
 let archiveTimer = null;
@@ -417,6 +423,71 @@ function pausedFor(store) {
 }
 
 /** Reads the stored settings and schedules the timer. It never writes: unreadable settings are left exactly as they are. */
+/** The pause in force, if any. */
+function currentPause() {
+  const now = Date.now();
+  return skips.find(function (s) { return s.why === 'pause' && (s.to === null || s.to > now); }) || null;
+}
+
+function isSkipped(time) {
+  return skips.some(function (s) { return time >= s.from && (s.to === null || time <= s.to); });
+}
+
+/** End every span of this kind that is still running. */
+function endSpans(list, why) {
+  const now = Date.now();
+  return list.map(function (s) {
+    return s.why === why && (s.to === null || s.to > now) ? Object.assign({}, s, { to: now }) : s;
+  });
+}
+
+/** Change the stored spans. Call inside locked(). Does nothing to settings from a newer version. */
+async function writeSkips(change) {
+  const r = await browser.storage.local.get(SETTINGS_KEY);
+  const read = LSR.readSettings(r[SETTINGS_KEY]);
+  if (read.state === 'unreadable') return false;
+  const next = LSR.mergeSettings(read.stored, read.settings);
+  const old = Date.now() - SKIP_KEEP_MS;
+  next.skip = change(Array.isArray(next.skip) ? next.skip : [])
+    .filter(function (s) { return s.to === null || s.to > old; })
+    .slice(-SKIP_MAX);
+  await browser.storage.local.set({ [SETTINGS_KEY]: next });
+  return true;
+}
+
+/** Start or end the span for snapshots being switched off or on, in settings about to be written. */
+function noteSwitch(next) {
+  const list = endSpans(Array.isArray(next.skip) ? next.skip : [], 'off');
+  next.skip = next.snapshots ? list : list.concat({ from: Date.now(), to: null, why: 'off' });
+}
+
+/** Pause for an 'hour' or until Firefox 'restart's; anything else resumes. */
+function pauseSnapshots(until) {
+  return locked(async function () {
+    const now = Date.now();
+    const written = await writeSkips(function (list) {
+      const ended = endSpans(list, 'pause');
+      if (until !== 'hour' && until !== 'restart') return ended;
+      return ended.concat({ from: now, to: until === 'hour' ? now + 3600000 : null, why: 'pause' });
+    });
+    if (!written) return { ok: false, error: PAUSED.settings };
+    await applySettings();
+    await refreshTooltip();
+    return { ok: true };
+  });
+}
+
+/** This background page has just started, so a pause "until Firefox restarts" is over. */
+function endPauseOfLastRun() {
+  return locked(async function () {
+    const r = await browser.storage.local.get(SETTINGS_KEY);
+    const stored = r[SETTINGS_KEY];
+    const open = function (s) { return s.why === 'pause' && s.to === null; };
+    if (!stored || !Array.isArray(stored.skip) || !stored.skip.some(open)) return;
+    await writeSkips(function (list) { return endSpans(list, 'pause'); });
+  });
+}
+
 /** On a new install, note that nothing here is older than the notice. */
 function markNewInstall() {
   return locked(async function () {
@@ -436,6 +507,7 @@ function answerNotice(keep) {
     if (read.state === 'unreadable') return { ok: false, error: PAUSED.settings };
     const next = LSR.mergeSettings(read.stored, Object.assign({}, read.settings, keep ? {} : { snapshots: false }));
     next.notice = 'answered';
+    if (!keep) noteSwitch(next);
     await browser.storage.local.set({ [SETTINGS_KEY]: next });
     await applySettings();
     if (!keep) {
@@ -457,6 +529,9 @@ async function applySettings() {
   const read = LSR.readSettings(r[SETTINGS_KEY]);
   settings = read.settings;
   settingsUnreadable = read.state === 'unreadable';
+  skips = !settingsUnreadable && Array.isArray(read.stored.skip) ? read.stored.skip : [];
+  const resting = currentPause();
+  if (resting && resting.to) later(refreshTooltip, resting.to - Date.now() + 50);
   pendingNotice = !settingsUnreadable && settings.snapshots && read.stored.notice !== 'answered'
     ? { fresh: read.stored.notice === 'new' } : null;
   await browser.alarms.clear(ALARM);
@@ -534,6 +609,12 @@ async function refreshTooltip() {
     const info = await describeHealth(store, false);
     info.paused = !!pausedFor(store);
     if (hintTabs) info.lost = hintTabs;
+    const resting = currentPause();
+    if (resting) {
+      info.resting = resting.to
+        ? 'until ' + new Date(resting.to).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+        : 'until Firefox restarts';
+    }
     await browser.browserAction.setTitle({ title: LSR.tooltipText(info) });
   } catch (e) {
     console.error(e);
@@ -563,7 +644,7 @@ async function collectOpenWindows() {
     (w.tabs || []).forEach(function (t) {
       if (!t.url || t.url.indexOf(own) === 0) return;
       const p = LSR.prepareUrl(t.url);
-      if (p.ok) tabs.push(snapTab(t, p.url));
+      if (p.ok && !LSR.isExcluded(p.url, settings.exclude)) tabs.push(snapTab(t, p.url));
     });
     if (tabs.length) out.push({ kind: 'open', label: 'Window ' + (out.length + 1), tabs: tabs });
   });
@@ -572,7 +653,7 @@ async function collectOpenWindows() {
 
 /** Save the open windows. Returns the new snapshot's id, or null if nothing changed. */
 async function takeSnapshot(force) {
-  if ((!settings.snapshots || settingsUnreadable) && !force) return null;
+  if ((!settings.snapshots || settingsUnreadable || currentPause()) && !force) return null;
   try {
     return await saveOpenWindows();
   } catch (e) {
@@ -631,7 +712,12 @@ async function recentlyClosed() {
 /** Copy the windows Firefox lists as recently closed into our own archive. */
 async function archiveClosedWindows() {
   if (!settings.snapshots || settingsUnreadable) return;
-  const items = (await recentlyClosed()).windows;
+  const items = (await recentlyClosed()).windows
+    .filter(function (w) { return !isSkipped(w.time); })
+    .map(function (w) {
+      return { time: w.time, tabs: w.tabs.filter(function (t) { return !LSR.isExcluded(t.url, settings.exclude); }) };
+    })
+    .filter(function (w) { return w.tabs.length; });
   if (!items.length) return;
   try {
     await archiveItems(items);
@@ -649,7 +735,10 @@ async function archiveItems(items) {
     let added = false;
     items.forEach(function (it) {
       const sig = LSR.signature([{ tabs: it.tabs }]);
-      const known = list.some(function (s) { return s.source === 'closed' && s.sig === sig && s.tabCount === it.tabs.length; });
+      // The time also identifies it: the never-save list may have changed what is left of the window.
+      const known = list.some(function (s) {
+        return s.source === 'closed' && (s.time === it.time || (s.sig === sig && s.tabCount === it.tabs.length));
+      });
       if (known) return;
       list.push({
         schema: LSR.SNAPSHOT_SCHEMA, id: newId(), time: it.time, source: 'closed', sig: sig, tabCount: it.tabs.length,
@@ -670,6 +759,8 @@ function describeSnap(s) {
 
 async function handleSnapshotMessage(msg) {
   switch (msg.type) {
+    case 'lsr-snap-pause':
+      return pauseSnapshots(msg.until);
     case 'lsr-notice-answer':
       return answerNotice(!!msg.keep);
     case 'lsr-snap-list': {
@@ -681,6 +772,7 @@ async function handleSnapshotMessage(msg) {
       return {
         settings: settings,
         notice: pendingNotice,
+        pause: currentPause() ? { to: currentPause().to } : null,
         items: store.items.map(describeSnap),
         unreadable: store.unreadable.length,
         paused: pausedFor(store),
@@ -705,13 +797,22 @@ async function handleSnapshotMessage(msg) {
       return locked(async function () {
         const store = await loadSnaps();
         if (!store.recognised) return { ok: false, error: PAUSED.container };
+        const gone = store.items.find(function (s) { return s.id === msg.id && s.source === 'closed'; });
         await saveSnaps(store, store.items.filter(function (s) { return s.id !== msg.id; }));
+        if (gone) {
+          await writeSkips(function (list) { return list.concat({ from: gone.time, to: gone.time, why: 'deleted' }); });
+          await applySettings();
+        }
         await refreshTooltip();
         return { ok: true };
       });
     case 'lsr-snap-clear':
       // The person's own "Delete all" erases everything, including what this version cannot read.
-      await locked(function () { return browser.storage.local.set({ [SNAP_KEY]: [] }); });
+      await locked(async function () {
+        await browser.storage.local.set({ [SNAP_KEY]: [] });
+        await writeSkips(function (list) { return list.concat({ from: 0, to: Date.now(), why: 'deleted' }); });
+        await applySettings();
+      });
       await refreshTooltip();
       return { ok: true };
     case 'lsr-snap-now': {
@@ -729,9 +830,12 @@ async function handleSnapshotMessage(msg) {
         const r = await browser.storage.local.get(SETTINGS_KEY);
         const read = LSR.readSettings(r[SETTINGS_KEY]);
         if (read.state === 'unreadable') return { ok: false, error: PAUSED.settings };
-        const next = LSR.mergeSettings(read.stored, msg.settings);
+        const next = LSR.mergeSettings(read.stored, Object.assign({}, read.settings, msg.settings));
         // Switching snapshots on or off in the panel answers the first-run notice too.
-        if (next.snapshots !== read.settings.snapshots) next.notice = 'answered';
+        if (next.snapshots !== read.settings.snapshots) {
+          next.notice = 'answered';
+          noteSwitch(next);
+        }
         await browser.storage.local.set({ [SETTINGS_KEY]: next });
         await applySettings();
         if (!settings.snapshots) await setHint(0);
@@ -846,7 +950,7 @@ browser.windows.onRemoved.addListener(function () {
   }, archiveDelay);
 });
 
-const ready = markNewInstall().catch(function (e) { console.error(e); }).then(applySettings).then(rememberLastSession).then(refreshTooltip).catch(function (e) { console.error(e); });
+const ready = markNewInstall().catch(function (e) { console.error(e); }).then(endPauseOfLastRun).catch(function (e) { console.error(e); }).then(applySettings).then(rememberLastSession).then(refreshTooltip).catch(function (e) { console.error(e); });
 
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {

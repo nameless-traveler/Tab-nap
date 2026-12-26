@@ -328,7 +328,7 @@ test('entries this version cannot read are counted, never hidden, and Delete all
   p.w.confirm = (text) => { asked = text; return false; };
   p.$('#snap-clear').click();
   await p.wait(60);
-  assert.match(asked, /^Delete all saved snapshots\? This cannot be undone\.\n\nThis also erases 3 saved entries this version of Tab Nap cannot read\.$/);
+  assert.match(asked, /^Delete all snapshots and archived closed windows\? This cannot be undone\.\n\nYour settings.*are not touched\.\n\nThis also erases 3 saved entries this version of Tab Nap cannot read\.$/);
   assert.equal(JSON.parse(p.ff.store.get('lsr_snapshots')).length, 4, 'saying no erases nothing');
 
   p.w.confirm = () => true;

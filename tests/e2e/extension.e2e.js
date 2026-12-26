@@ -302,8 +302,11 @@ describe('Tab Nap in a real Firefox', { timeout: 300000 }, () => {
       // an automatic snapshot cannot land in the middle of the tests that follow.
       const res = await inExtension(driver, 'return await browser.runtime.sendMessage(args[0]);', { type: 'lsr-settings-set', settings: { snapshots: false, intervalMin: 30 } });
       assert.equal(res.ok, true);
-      // Switching snapshots off in the panel also answers the first-run notice.
-      assert.deepEqual((await readStorage(driver, SETTINGS))[SETTINGS], { schema: 1, snapshots: false, intervalMin: 30, notice: 'answered' });
+      // Switching snapshots off in the panel also answers the first-run notice, and notes from when
+      // closed windows are not to be archived.
+      const { skip, ...settings } = (await readStorage(driver, SETTINGS))[SETTINGS];
+      assert.deepEqual(settings, { schema: 1, snapshots: false, intervalMin: 30, notice: 'answered' });
+      assert.deepEqual(skip.map((s) => [s.to, s.why]), [[null, 'off']]);
     });
 
     it('Delete all names how many unreadable entries it will erase, erases nothing on no, and everything on yes', async () => {
@@ -315,7 +318,7 @@ describe('Tab Nap in a real Firefox', { timeout: 300000 }, () => {
       await ui.click('#snap-clear');
       const asked = await confirmation();
       const text = await asked.getText();
-      assert.match(text, /Delete all saved snapshots\? This cannot be undone\./);
+      assert.match(text, /Delete all snapshots and archived closed windows\? This cannot be undone\./);
       assert.match(text, /This also erases 2 saved entries this version of Tab Nap cannot read\./);
       await asked.dismiss();
       assert.equal((await snaps()).length, 5, 'saying no erases nothing');

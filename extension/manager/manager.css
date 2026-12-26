@@ -146,6 +146,10 @@ body.dragging .drop { border-color: var(--lamp); background: var(--lamp-soft); }
 .first-run h2 { margin: .7rem 0 .2rem; }
 .first-run p { margin: .5rem 0; }
 
+.snap-pause { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin: .5rem 0; }
+.exclude summary { cursor: pointer; }
+.exclude textarea { box-sizing: border-box; width: 100%; font: 0.9rem/1.5 var(--mono, monospace); }
+
 .recover-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .6rem; }
 .recover-item {
   display: flex;

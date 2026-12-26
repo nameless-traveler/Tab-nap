@@ -446,6 +446,41 @@
     }
   }
 
+  /* ------------------------------ privacy ----------------------------- */
+
+  var excludeEdited = false; // do not overwrite a list the person is typing
+
+  function renderPrivacy(res) {
+    var pause = res.pause;
+    var on = res.settings.snapshots;
+    $('#pause-hour').hidden = $('#pause-restart').hidden = !on || !!pause;
+    $('#pause-resume').hidden = !on || !pause;
+    $('#pause-state').textContent = !on || !pause ? ''
+      : pause.to ? 'Paused until ' + new Date(pause.to).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + '.'
+        : 'Paused until Firefox restarts.';
+    if (!excludeEdited) $('#exclude-list').value = (res.settings.exclude || []).join('\n');
+  }
+
+  async function pause(until) {
+    var res = await send({ type: 'lsr-snap-pause', until: until });
+    if (!res || !res.ok) setStatus((res && res.error) || 'The background page did not answer.', 'error');
+    refreshSnaps();
+  }
+
+  async function saveExclusions() {
+    var read = LSR.parseExclusions($('#exclude-list').value);
+    var res = await send({ type: 'lsr-settings-set', settings: { exclude: read.patterns } });
+    if (!res || !res.ok) {
+      $('#exclude-status').textContent = (res && res.error) || 'Not saved: the background page did not answer.';
+      return;
+    }
+    var n = read.patterns.length;
+    $('#exclude-status').textContent = n.toLocaleString() + (n === 1 ? ' address' : ' addresses') + ' saved.' +
+      (read.invalid.length ? ' Left out, not a host name: ' + read.invalid.join(', ') : '');
+    excludeEdited = read.invalid.length > 0; // keep the bad lines on screen to be put right
+    refreshSnaps();
+  }
+
   /* ----------------------------- first run ---------------------------- */
 
   function renderNotice(res) {
@@ -555,6 +590,7 @@
     try { res = await send({ type: 'lsr-snap-list' }); } catch (e) { return; }
     if (!res || !res.settings) return;
     renderNotice(res);
+    renderPrivacy(res);
     $('#snap-on').checked = !!res.settings.snapshots;
     var sel = $('#snap-interval');
     var want = String(res.settings.intervalMin);
@@ -933,7 +969,9 @@
     $('#snap-retry').addEventListener('click', saveNow);
     $('#snap-clear').addEventListener('click', async function () {
       // Ask for the current numbers first, so the question says what will really be erased.
-      var text = 'Delete all saved snapshots? This cannot be undone.';
+      var text = 'Delete all snapshots and archived closed windows? This cannot be undone.' +
+        '\n\nYour settings, the never-save list among them, are kept. Firefox’s own history and recently closed list, ' +
+        'and files you have exported, are not touched.';
       var now = null;
       try { now = await send({ type: 'lsr-snap-list' }); } catch (e) { now = null; }
       if (now && now.unreadable) {
@@ -956,6 +994,11 @@
       if (msg && msg.type === 'lsr-progress') renderProgress(msg.state);
     });
 
+    $('#pause-hour').addEventListener('click', function () { pause('hour'); });
+    $('#pause-restart').addEventListener('click', function () { pause('restart'); });
+    $('#pause-resume').addEventListener('click', function () { pause(null); });
+    $('#exclude-list').addEventListener('input', function () { excludeEdited = true; });
+    $('#exclude-save').addEventListener('click', saveExclusions);
     $('#first-run-keep').addEventListener('click', function () { answerNotice(true); });
     $('#first-run-off').addEventListener('click', function () { answerNotice(false); });
     showShortcut().catch(function () { /* the text already names the default */ });
