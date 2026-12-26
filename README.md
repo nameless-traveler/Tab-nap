@@ -106,6 +106,12 @@ You can turn snapshots off, change the interval, save one on demand, or delete o
 
 The first time you open the manager, a notice says all this in short, with **Keep snapshots** and **Turn off**. On a new install, *Turn off* also deletes what was saved before you chose; if you already used Tab Nap, what you have is kept.
 
+To limit what is saved, in the same panel:
+
+- **Never save these addresses:** one host name per line (`bank.example`); `*.example.com` covers the name and everything under it. Matching tabs are left out of new snapshots and closed-window copies. What is already saved stays until you delete it.
+- **Pause** for an hour or until Firefox restarts (updating the add-on also ends the second). Windows closed during a pause are not copied later.
+- **Delete all** erases all snapshots and archived closed windows and keeps your settings and the list. It does not touch Firefox's own history or recently closed list, or files you exported.
+
 If the snapshots on your computer were written by a newer version of Tab Nap than the one you have installed (for example after going back to an older release), the older version leaves them exactly as they are and tells you in the panel how many entries it cannot read. If it does not recognise the stored data at all, it pauses and saves nothing, so nothing is overwritten. **Delete all** erases everything, those entries included, and its question says how many there are.
 
 Above the panel, Tab Nap shows when the last snapshot was taken, how many windows and tabs it holds, and whether your open windows have changed since. The tooltip of the toolbar button shows the same. If a snapshot cannot be saved (for example because the disk is full), Tab Nap says so in plain words with a **Try again** button, and it warns you if snapshots are switched off or if none has been saved or checked for more than a day.

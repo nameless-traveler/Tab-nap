@@ -691,6 +691,8 @@
     if (raw && typeof raw.snapshots === 'boolean') out.snapshots = raw.snapshots;
     const n = Math.round(Number(raw && raw.intervalMin));
     if (n >= 1 && n <= 240) out.intervalMin = n;
+    // Only when given, so that a change to other settings leaves the list alone.
+    if (raw && Array.isArray(raw.exclude)) out.exclude = raw.exclude.filter(function (p) { return typeof p === 'string'; });
     return out;
   }
 
@@ -709,6 +711,50 @@
   }
 
   /** What to store when the person changes settings: the stored object with the changes laid over it. */
+  /* --------------------------- never saved ------------------------- */
+
+  /**
+   * Read the "never save these addresses" box: one host name per line, "*.name" for a name and
+   * everything under it. A pasted address is cut down to its host.
+   */
+  function parseExclusions(text) {
+    const patterns = [];
+    const invalid = [];
+    String(text || '').split('\n').forEach(function (line) {
+      const raw = line.trim();
+      if (!raw) return;
+      const wild = raw.indexOf('*.') === 0;
+      const rest = wild ? raw.slice(2) : raw;
+      let host = '';
+      if (!/[\s*]/.test(rest)) {
+        try {
+          // The URL parser lower-cases, converts other scripts and drops any port and path.
+          host = new URL(rest.indexOf('://') > 0 ? rest : 'http://' + rest).hostname.replace(/\.$/, '');
+        } catch (e) {
+          host = '';
+        }
+      }
+      if (!host) { invalid.push(raw); return; }
+      const pattern = (wild ? '*.' : '') + host;
+      if (patterns.indexOf(pattern) < 0) patterns.push(pattern);
+    });
+    return { patterns: patterns, invalid: invalid };
+  }
+
+  /** Is this address on the never-save list? */
+  function isExcluded(url, patterns) {
+    if (!patterns || !patterns.length) return false;
+    let host;
+    try {
+      host = new URL(url).hostname.toLowerCase().replace(/\.$/, '');
+    } catch (e) {
+      return false;
+    }
+    return patterns.some(function (p) {
+      return p.indexOf('*.') === 0 ? host === p.slice(2) || host.endsWith(p.slice(1)) : host === p;
+    });
+  }
+
   function mergeSettings(stored, changes) {
     return Object.assign({}, stored, cleanSettings(changes), { schema: SETTINGS_SCHEMA });
   }
@@ -765,6 +811,7 @@
   function tooltipText(info) {
     const n = function (count, word) { return count + ' ' + word + (count === 1 ? '' : 's'); };
     const lines = ['Tab Nap'];
+    if (info.resting) lines.push('Snapshots paused ' + info.resting);
     // Tabs lost at the last start matter most; a snapshot problem is still named under them.
     if (info.lost) lines.push('Your last session had ' + info.lost.toLocaleString('en-US') + ' tabs. Click to recover.');
     if (info.error) {
@@ -844,6 +891,8 @@
     assembleSnapshots: assembleSnapshots,
     cleanSettings: cleanSettings,
     readSettings: readSettings,
+    parseExclusions: parseExclusions,
+    isExcluded: isExcluded,
     mergeSettings: mergeSettings,
     STALE_MS: STALE_MS,
     snapshotWarning: snapshotWarning,

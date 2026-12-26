@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **More control over what is saved:** a list of addresses that are never saved, a pause for an hour or until Firefox restarts, a note beside the export buttons saying what the file contains, and a *Delete all* that says what it erases and keeps.
+- **Fixed: deleted closed windows came back.** After *Delete all*, or deleting one closed window, the next window you closed copied it from Firefox's recently closed list again. Windows closed while snapshots were off are no longer copied later either.
 - **The add-on id is now `tab-nap@nameless-traveler`.** Firefox treats this as a different add-on from earlier builds: **snapshots saved under the old id are not carried over**. To keep one, before changing over, open it in the old build under *Saved snapshots*, tick its windows and save them with *JSON*. Then remove the old build, so that the two do not run side by side. Exported files from earlier builds still load.
 - **Tab Nap now says that it saves your tabs.** The first time the manager opens, a notice explains what is saved, where, and for how long, with *Keep snapshots* and *Turn off*. On a new install, *Turn off* also deletes what was saved before you chose. If you already used Tab Nap, your history stays. The notice ends with how to find the button again.
 - **Alt+Shift+N opens Tab Nap**, and new installs put its button on the toolbar instead of inside the Extensions menu. Existing installs keep the button where it is.

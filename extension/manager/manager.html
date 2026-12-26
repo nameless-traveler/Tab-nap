@@ -58,6 +58,7 @@
               <button id="backup-html" class="ghost" type="button">HTML</button>
             </span>
           </div>
+          <p id="backup-note" class="note">The file contains the address and title of every open and recently closed tab.</p>
         </div>
       </div>
 
@@ -92,6 +93,21 @@
           <button id="snap-now" class="ghost" type="button">Save a snapshot now</button>
           <button id="snap-clear" class="ghost" type="button">Delete all</button>
         </div>
+        <p class="snap-pause">
+          <button id="pause-hour" class="ghost" type="button">Pause for an hour</button>
+          <button id="pause-restart" class="ghost" type="button">Pause until Firefox restarts</button>
+          <span id="pause-state" role="status"></span>
+          <button id="pause-resume" class="ghost" type="button" hidden>Resume</button>
+        </p>
+        <details class="exclude">
+          <summary>Never save these addresses</summary>
+          <p><label for="exclude-list">One host name per line, such as <code>bank.example</code>.
+            <code>*.example.com</code> covers example.com and everything under it.</label></p>
+          <textarea id="exclude-list" rows="4" spellcheck="false"></textarea>
+          <p><button id="exclude-save" class="ghost" type="button">Save list</button> <span id="exclude-status" role="status"></span></p>
+          <p class="note">Matching tabs are left out of new snapshots and closed-window copies. What is already saved
+            keeps them until you delete it. Firefox’s own history and files you export yourself are not affected.</p>
+        </details>
         <p id="snap-notice" class="snaps-intro snap-notice" role="status" hidden></p>
         <ul id="snap-list" class="snap-list"></ul>
         <p id="snap-empty" class="snaps-intro" hidden>No snapshots yet. The first is taken a minute after Firefox starts, and another whenever something has changed.</p>
@@ -162,6 +178,7 @@
           <button id="save-html" class="ghost" type="button">HTML</button>
         </span>
       </div>
+      <p id="export-note" class="note">The file contains the address and title of every selected tab.</p>
     </section>
 
     <section id="result" class="result" hidden aria-live="polite">
