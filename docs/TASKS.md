@@ -56,6 +56,8 @@ Done. The README intro and comparison table, the manager's notes and `docs/FIREF
 - The README's install section describes the signed install first and the temporary one as the fallback.
 - The signed file is the exact build that passed the tests (same commit, same zip contents).
 
+**So far:** version 2.0.0, `npm run sign`, `npm run verify-signed` and the steps in `docs/RELEASING.md`. Signing and attaching the `.xpi` to a release are the maintainer's to run.
+
 ### T-04 First-run disclosure for snapshots
 **Why:** snapshots are on by default and keep tab addresses and titles. A new user is never told.
 **Done when:**

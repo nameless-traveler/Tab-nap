@@ -6,3 +6,6 @@ web-ext-artifacts/
 # Put your own Firefox session files here. They contain browsing data and
 # cookies and must never be committed.
 private/
+
+# Written by web-ext when it uploads a build to be signed.
+.amo-upload-uuid

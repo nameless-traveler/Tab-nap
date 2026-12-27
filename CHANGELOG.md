@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.0.0
 
 - **More control over what is saved:** a list of addresses that are never saved, a pause for an hour or until Firefox restarts, a note beside the export buttons saying what the file contains, and a *Delete all* that says what it erases and keeps.
 - **Fixed: deleted closed windows came back.** After *Delete all*, or deleting one closed window, the next window you closed copied it from Firefox's recently closed list again. Windows closed while snapshots were off are no longer copied later either.
