@@ -122,21 +122,21 @@ Limits: snapshots only hold what the WebExtension API exposes (address, title, p
 
 ## Install
 
-Requires desktop Firefox 142 or newer. Firefox only runs unsigned extensions temporarily, so pick one of these:
+Requires desktop Firefox 142 or newer.
 
-**Quick try (lasts until you restart Firefox)**
+**Signed build (stays installed)**
+1. Download the `.xpi` from the [latest release](https://github.com/nameless-traveler/Tab-nap/releases/latest) (signed builds start with version 2.0.0).
+2. In Firefox, open `about:addons`, choose *Install Add-on From File…* from the gear menu, and pick the file.
+
+Updates are not automatic: install the newer `.xpi` from a later release over it.
+
+**If there is no signed build you can use: a temporary try (gone when Firefox restarts, so snapshots are only taken until then)**
 1. Open `about:debugging#/runtime/this-firefox`
 2. *Load Temporary Add-on…* and choose `extension/manifest.json` (or the built `.zip`)
 3. Click the toolbar button to open the manager
 
-**Permanent**
-- **Sign it for free** on [addons.mozilla.org](https://addons.mozilla.org/developers/) as *"On your own"* (unlisted). Unless you are Tab Nap’s maintainer, change the `id` in `extension/manifest.json` to one of your own first, then:
-  ```bash
-  npm install
-  npx web-ext sign --source-dir extension --channel=unlisted \
-      --api-key=<JWT issuer> --api-secret=<JWT secret>
-  ```
-  Install the `.xpi` it produces. It keeps working and updates only when you say so.
+**Your own build**
+- **Sign it for free** on [addons.mozilla.org](https://addons.mozilla.org/developers/) as *"On your own"* (unlisted). Unless you are Tab Nap’s maintainer, change the `id` in `extension/manifest.json` to one of your own first. [docs/RELEASING.md](docs/RELEASING.md) has the steps.
 - Or use **Firefox Developer Edition / Nightly / ESR**, set `xpinstall.signatures.required` to `false` in `about:config`, and install the `.zip`.
 
 ## Using it

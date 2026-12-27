@@ -1,6 +1,6 @@
 {
   "name": "tab-nap",
-  "version": "1.1.1",
+  "version": "2.0.0",
   "private": true,
   "description": "Firefox extension that restores huge sessions lazily: one tab loads, the rest wait.",
   "license": "MIT",
@@ -11,6 +11,8 @@
     "lint": "web-ext lint --source-dir extension",
     "start": "web-ext run --source-dir extension",
     "build": "web-ext build --source-dir extension --overwrite-dest",
+    "sign": "web-ext sign --source-dir extension --channel unlisted",
+    "verify-signed": "node scripts/verify-signed.js",
     "doctor": "node scripts/doctor.js"
   },
   "devDependencies": {

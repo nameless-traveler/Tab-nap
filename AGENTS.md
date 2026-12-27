@@ -35,6 +35,7 @@ npm run lint      # web-ext lint: 0 errors and 0 warnings
 npm run test:e2e  # the real extension in a real headless Firefox 142+
 npm run test:scale # 1,000 and 3,000 tab restores in a real Firefox (one to three minutes here)
 npm run build     # produces web-ext-artifacts/tab_nap-<version>.zip
+# Signing is the maintainer's (docs/RELEASING.md): never ask for the API keys.
 ```
 
 Needs a current Node 22 or 24 (at the time of writing `selenium-webdriver` requires 22.23.4+ or 24.22.1+; check the `engines` of the dev dependencies if installs complain). For workflow files also run `actionlint`. Read the test output itself before committing: a pipe such as `node --test | grep` reports `grep`'s exit status, and a missing `node_modules` shows up as one failing file, not as an error.
