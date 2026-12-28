@@ -2,6 +2,8 @@
 
 ## 2.0.0
 
+- **A clearer manager page:** a new header, the newest Recover entry picked out, long titles and addresses kept inside their boxes, and tab titles no longer hidden behind their addresses.
+
 - **More control over what is saved:** a list of addresses that are never saved, a pause for an hour or until Firefox restarts, a note beside the export buttons saying what the file contains, and a *Delete all* that says what it erases and keeps.
 - **Fixed: deleted closed windows came back.** After *Delete all*, or deleting one closed window, the next window you closed copied it from Firefox's recently closed list again. Windows closed while snapshots were off are no longer copied later either.
 - **The add-on id is now `tab-nap@nameless-traveler`.** Firefox treats this as a different add-on from earlier builds: **snapshots saved under the old id are not carried over**. To keep one, before changing over, open it in the old build under *Saved snapshots*, tick its windows and save them with *JSON*. Then remove the old build, so that the two do not run side by side. Exported files from earlier builds still load.
