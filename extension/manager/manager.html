@@ -9,7 +9,7 @@
 </head>
 <body>
   <header class="masthead">
-    <img src="../icons/icon.svg" alt="" width="44" height="44">
+    <img src="../icons/icon.svg" alt="" width="40" height="40">
     <div>
       <h1>Tab Nap</h1>
       <p>Bring back big sessions without Firefox loading every tab. One tab per window wakes up; the rest sit in the tab bar until you click them.</p>
@@ -17,7 +17,7 @@
   </header>
 
   <main>
-    <section id="first-run" class="first-run" aria-labelledby="first-run-h" hidden>
+    <section id="first-run" class="card first-run" aria-labelledby="first-run-h" hidden>
       <h2 id="first-run-h">Tab Nap saves your tabs for you</h2>
       <p>So that a lost window can be brought back, it keeps the address and title of your open tabs, checked
         every <span id="first-run-every">5 minutes</span>, and of windows you close. This stays on this computer
@@ -25,7 +25,7 @@
       <p>It keeps every snapshot from the last hour, then one an hour for a day and one a day for two weeks.
         Closed windows are kept for up to 60 days, the last 40 at most.</p>
       <p id="first-run-saved"></p>
-      <p><button id="first-run-keep" class="btn" type="button">Keep snapshots</button>
+      <p class="actions"><button id="first-run-keep" class="btn" type="button">Keep snapshots</button>
         <button id="first-run-off" class="ghost" type="button">Turn off</button></p>
       <p class="note">To find Tab Nap again, click its toolbar button or press <span id="first-run-key">Alt+Shift+N</span>.
         If you cannot see the button, open the Extensions menu, click the gear beside Tab Nap and choose Pin to Toolbar.</p>
@@ -43,11 +43,12 @@
       <div class="source-grid">
         <label class="drop" for="file">
           <input type="file" id="file" class="visually-hidden">
+          <svg class="drop-icon" viewBox="0 0 24 24" width="30" height="30" aria-hidden="true" focusable="false"><path d="M12 15V4m0 0L7.5 8.5M12 4l4.5 4.5M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>
           <strong>Drop a session file anywhere on this page</strong>
           <span>or click to choose one. Works with Firefox's own backup (<code>recovery.jsonlz4</code>, <code>previous.jsonlz4</code>), session JSON, HTML from the Session History Scrounger, files saved by this extension, and plain lists of links.</span>
         </label>
 
-        <div class="live">
+        <div class="card live">
           <h3>This Firefox, right now</h3>
           <p>Read your open windows and the windows you closed recently. No file needed.</p>
           <button id="read-live" class="btn" type="button">Read current session</button>
@@ -67,56 +68,61 @@
         <p>In Firefox open <code>about:support</code>, click <em>Open Folder</em> next to <em>Profile Folder</em>, then open the <code>sessionstore-backups</code> folder. <code>recovery.jsonlz4</code> is the live session, <code>previous.jsonlz4</code> is the session from before the last restart, and <code>recovery.baklz4</code> is the previous backup. Copy the file somewhere safe first, then drop the copy here.</p>
       </details>
 
-      <div id="snap-health" class="snap-health" hidden>
-        <p id="snap-last" class="snap-last"></p>
-        <div id="snap-alert" class="snap-alert" role="alert" hidden>
-          <p id="snap-alert-text"></p>
-          <p id="snap-alert-detail" class="snap-alert-detail" hidden></p>
-          <button id="snap-retry" class="ghost" type="button">Try again</button>
-        </div>
-      </div>
-
-      <details id="snaps" class="snaps">
-        <summary id="snaps-summary">Saved snapshots</summary>
-        <p class="snaps-intro">While this is on, the extension quietly keeps a rolling record of your open windows, plus a copy of every window you close, inside Firefox on this computer. Nothing is sent anywhere and private windows are never saved. Open a snapshot to bring back windows Firefox itself has forgotten.</p>
-        <div class="snap-settings">
-          <label><input type="checkbox" id="snap-on"> Keep snapshots</label>
-          <label>every
-            <select id="snap-interval">
-              <option value="2">2 minutes</option>
-              <option value="5">5 minutes</option>
-              <option value="10">10 minutes</option>
-              <option value="30">30 minutes</option>
-              <option value="60">60 minutes</option>
-            </select>
-          </label>
-          <button id="snap-now" class="ghost" type="button">Save a snapshot now</button>
-          <button id="snap-clear" class="ghost" type="button">Delete all</button>
-        </div>
-        <p class="snap-pause">
-          <button id="pause-hour" class="ghost" type="button">Pause for an hour</button>
-          <button id="pause-restart" class="ghost" type="button">Pause until Firefox restarts</button>
-          <span id="pause-state" role="status"></span>
-          <button id="pause-resume" class="ghost" type="button" hidden>Resume</button>
-        </p>
-        <details class="exclude">
-          <summary>Never save these addresses</summary>
-          <p><label for="exclude-list">One host name per line, such as <code>bank.example</code>.
-            <code>*.example.com</code> covers example.com and everything under it.</label></p>
-          <textarea id="exclude-list" rows="4" spellcheck="false"></textarea>
-          <p><button id="exclude-save" class="ghost" type="button">Save list</button> <span id="exclude-status" role="status"></span></p>
-          <p class="note">Matching tabs are left out of new snapshots and closed-window copies. What is already saved
-            keeps them until you delete it. Firefox’s own history and files you export yourself are not affected.</p>
-        </details>
-        <p id="snap-notice" class="snaps-intro snap-notice" role="status" hidden></p>
-        <ul id="snap-list" class="snap-list"></ul>
-        <p id="snap-empty" class="snaps-intro" hidden>No snapshots yet. The first is taken a minute after Firefox starts, and another whenever something has changed.</p>
-      </details>
-
       <p id="status" class="status" role="status" aria-live="polite"></p>
     </section>
 
-    <section id="picker" hidden aria-labelledby="pick-h">
+    <section aria-labelledby="snap-h">
+      <h2 id="snap-h">Snapshots</h2>
+      <div class="card">
+        <div id="snap-health" class="snap-health" hidden>
+          <p id="snap-last" class="snap-last"></p>
+          <div id="snap-alert" class="snap-alert" role="alert" hidden>
+            <p id="snap-alert-text"></p>
+            <p id="snap-alert-detail" class="snap-alert-detail" hidden></p>
+            <button id="snap-retry" class="ghost" type="button">Try again</button>
+          </div>
+        </div>
+
+        <details id="snaps" class="snaps">
+          <summary id="snaps-summary">Saved snapshots</summary>
+          <p class="snaps-intro">While this is on, the extension quietly keeps a rolling record of your open windows, plus a copy of every window you close, inside Firefox on this computer. Nothing is sent anywhere and private windows are never saved. Open a snapshot to bring back windows Firefox itself has forgotten.</p>
+          <div class="snap-settings">
+            <label><input type="checkbox" id="snap-on"> Keep snapshots</label>
+            <label>every
+              <select id="snap-interval">
+                <option value="2">2 minutes</option>
+                <option value="5">5 minutes</option>
+                <option value="10">10 minutes</option>
+                <option value="30">30 minutes</option>
+                <option value="60">60 minutes</option>
+              </select>
+            </label>
+            <button id="snap-now" class="ghost" type="button">Save a snapshot now</button>
+            <button id="snap-clear" class="ghost" type="button">Delete all</button>
+          </div>
+          <p class="snap-pause">
+            <button id="pause-hour" class="ghost" type="button">Pause for an hour</button>
+            <button id="pause-restart" class="ghost" type="button">Pause until Firefox restarts</button>
+            <span id="pause-state" role="status"></span>
+            <button id="pause-resume" class="ghost" type="button" hidden>Resume</button>
+          </p>
+          <details class="exclude">
+            <summary>Never save these addresses</summary>
+            <p><label for="exclude-list">One host name per line, such as <code>bank.example</code>.
+              <code>*.example.com</code> covers example.com and everything under it.</label></p>
+            <textarea id="exclude-list" rows="4" spellcheck="false"></textarea>
+            <p><button id="exclude-save" class="ghost" type="button">Save list</button> <span id="exclude-status" role="status"></span></p>
+            <p class="note">Matching tabs are left out of new snapshots and closed-window copies. What is already saved
+              keeps them until you delete it. Firefox’s own history and files you export yourself are not affected.</p>
+          </details>
+          <p id="snap-notice" class="snaps-intro snap-notice" role="status" hidden></p>
+          <ul id="snap-list" class="snap-list"></ul>
+          <p id="snap-empty" class="snaps-intro" hidden>No snapshots yet. The first is taken a minute after Firefox starts, and another whenever something has changed.</p>
+        </details>
+      </div>
+    </section>
+
+    <section id="picker" class="picker" hidden aria-labelledby="pick-h">
       <div class="section-head">
         <h2 id="pick-h">Choose what to restore</h2>
         <div class="mini">
@@ -135,7 +141,6 @@
           <label><input type="radio" name="loadMode" value="random" checked> A random one</label>
           <label><input type="radio" name="loadMode" value="active"> The one that was active</label>
           <label><input type="radio" name="loadMode" value="first"> The first one</label>
-          <p class="hint">The lit tab in each window below is the one that will load. Open a window's tab list to untick tabs you do not want, or click a tab's title to make it the one that loads.</p>
         </fieldset>
         <fieldset>
           <legend>Where should the tabs open?</legend>
@@ -146,9 +151,12 @@
         </fieldset>
       </div>
 
+      <p class="hint">The lit tab in each window below is the one that will load. Open a window's tab list to untick tabs you do not want, or click a tab's title to make it the one that loads.</p>
+
       <div class="filters">
         <label class="search">
           <span class="visually-hidden">Search tabs</span>
+          <svg class="search-icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M11 4.5a6.5 6.5 0 1 1 0 13 6.5 6.5 0 0 1 0-13ZM16 16l4.5 4.5"/></svg>
           <input type="search" id="q" placeholder="Search titles and addresses" autocomplete="off">
         </label>
         <label id="age-wrap" class="age-pick" hidden>
@@ -181,7 +189,7 @@
       <p id="export-note" class="note">The file contains the address and title of every selected tab.</p>
     </section>
 
-    <section id="result" class="result" hidden aria-live="polite">
+    <section id="result" class="card result" hidden aria-live="polite">
       <h2 id="result-title">Restore finished</h2>
       <p id="result-text"></p>
       <ul id="result-errors" class="errors"></ul>

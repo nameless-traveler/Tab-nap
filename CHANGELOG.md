@@ -2,7 +2,7 @@
 
 ## 2.0.0
 
-- **A clearer manager page:** a new header, the newest Recover entry picked out, long titles and addresses kept inside their boxes, and tab titles no longer hidden behind their addresses.
+- **A redesigned manager page:** a compact header in place of the dark banner, one style for every box, button and field, a *Snapshots* section of its own, the newest Recover entry picked out with the only filled button, and colours that follow Firefox’s light and dark themes. Long titles and addresses stay inside their boxes, and tab titles are no longer hidden behind their addresses. Nothing about how restoring or saving works has changed.
 
 - **More control over what is saved:** a list of addresses that are never saved, a pause for an hour or until Firefox restarts, a note beside the export buttons saying what the file contains, and a *Delete all* that says what it erases and keeps.
 - **Fixed: deleted closed windows came back.** After *Delete all*, or deleting one closed window, the next window you closed copied it from Firefox's recently closed list again. Windows closed while snapshots were off are no longer copied later either.
